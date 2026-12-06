@@ -176,6 +176,10 @@
   .badge.impede{background:var(--danger);color:#fff}
   .badge.pend-status{background:var(--info-soft);color:var(--info);text-transform:none;letter-spacing:0}
   .badge.resolvida{background:var(--ok-soft);color:var(--ok)}
+  .badge.tipo-corretiva{background:var(--danger-soft);color:var(--danger)}
+  .badge.tipo-preventiva{background:var(--ok-soft);color:var(--ok)}
+  .badge.tipo-mobilizacao{background:var(--accent-soft);color:var(--accent)}
+  .badge.tipo-outro{background:var(--info-soft);color:var(--info)}
   .badge.leitura{background:var(--warn-soft);color:var(--warn);margin-top:3px}
   .badge.simnao-sim{background:var(--ok-soft);color:var(--ok)}
   .badge.simnao-nao{background:var(--surface-2);color:var(--ink-3)}
@@ -319,7 +323,7 @@ var SISTEMAS = ["Geral", "PLC/Comunicação", "Elevação", "Giro", "Carrinho"];
 var creds = null;
 try { creds = JSON.parse(localStorage.getItem("controle_equipe_login") || "null"); } catch (e) { creds = null; }
 
-var DB = { gruas: [], pendencias: [], pendenciasResolvidas: [], movimentacoes: [], retrofit: [], compatInversores: [], compatModulos: [] };
+var DB = { gruas: [], pendencias: [], pendenciasResolvidas: [], movimentacoes: [], retrofit: [], compatInversores: [], compatModulos: [], manutencoes: [] };
 var currentTab = "gruas";
 var searchTerm = "";
 var gruaFilter = ""; /* "", "Operacional", "Restrição", "Inoperante", "operacao", "mobilizacao" */
@@ -400,6 +404,23 @@ function pendenciasDaGrua(gt) {
   var alvo = norm(gt);
   return DB.pendencias.filter(function (p) { return norm(pendGrua(p)) === alvo; });
 }
+/* Manutenções da grua (campo manutencoes da ação list), da mais recente para a mais antiga. */
+function manutencoesDaGrua(gt) {
+  var alvo = norm(gt);
+  var list = DB.manutencoes.filter(function (m) { return norm(get(m, ["equipamento"])) === alvo; });
+  function chave(m) {
+    var ds = [parseDT(get(m, ["finalizada_em"])), parseDT(get(m, ["começou_em", "comecou_em"])), parseDT(get(m, ["data_prevista"]))];
+    for (var i = 0; i < ds.length; i++) if (ds[i]) return ds[i].getTime();
+    return 0;
+  }
+  list.sort(function (a, b) { return chave(b) - chave(a); });
+  return list;
+}
+function tipoBadge(t) {
+  if (!t) return "";
+  var cls = { "Corretiva": "tipo-corretiva", "Preventiva": "tipo-preventiva", "Mobilização": "tipo-mobilizacao" }[t] || "tipo-outro";
+  return '<span class="badge ' + cls + '">' + esc(t) + "</span>";
+}
 function statusDaGrua(g) {
   var declarado = String(get(g, ["status", "status_automatico"]) || "");
   var pends = pendenciasDaGrua(gtOf(g));
@@ -443,6 +464,7 @@ function loadAll(showSpin) {
     DB.retrofit = res.retrofit || [];
     DB.compatInversores = res.compatInversores || res.compat_inversores || [];
     DB.compatModulos = res.compatModulos || res.compat_modulos || [];
+    DB.manutencoes = res.manutencoes || [];
     render();
   }).catch(function (e) {
     toast("Não foi possível atualizar: " + e.message, true);
@@ -925,7 +947,7 @@ function renderGruaDetail() {
   var crit = pends.filter(function (p) { return norm(p.criticidade) === "critica"; }).length;
   var html = '<div class="ov-head">' + backBtnHTML() + "<h2>" + esc(gt) + "</h2>" + statusBadge(statusDaGrua(g)) + "</div>";
   if (isVisitante()) html += '<div style="margin-bottom:11px"><span class="badge leitura">Somente leitura</span></div>';
-  if (isAdmin()) html += '<div class="actions-row"><button class="btn small ghost" data-act="edit-grua">Editar grua</button></div>';
+  if (isAdmin()) html += '<div class="actions-row"><button class="btn small ghost" data-act="edit-grua">Editar grua</button><button class="btn small primary" data-act="gerar-relatorio">Gerar relatório</button></div>';
 
   html += '<div class="panel"><h3>Dados da grua</h3><dl class="kv">';
   html += "<dt>Grua</dt><dd>" + esc(gt) + "</dd>";
@@ -961,10 +983,53 @@ function renderGruaDetail() {
   }).join("");
   html += "</div>";
 
+  var mans = manutencoesDaGrua(gt);
+  html += '<div class="panel"><h3>Manutenções (' + mans.length + ")</h3>";
+  if (!mans.length) html += '<p style="color:var(--ink-3);font-size:14.5px">Sem manutenções registradas para esta grua.</p>';
+  html += mans.map(function (m) {
+    var servico = get(m, ["serviço", "servico"]);
+    var h = '<div class="pend-row"><div class="p">' + esc(servico || "Manutenção") + "</div>";
+    h += '<div class="det">';
+    h += tipoBadge(get(m, ["tipo"]));
+    if (m.status) h += '<span class="badge pend-status">' + esc(m.status) + "</span>";
+    if (isSim(get(m, ["equipamento_parado"]))) h += '<span class="badge impede">Equipamento parado</span>';
+    h += "</div>";
+    var linha1 = [];
+    if (get(m, ["data_prevista"])) linha1.push("Prevista: " + esc(fmtDval(get(m, ["data_prevista"]))));
+    var comecou = get(m, ["começou_em", "comecou_em"]);
+    if (comecou) linha1.push("Começou em: " + esc(fmtDval(comecou)));
+    if (get(m, ["finalizada_em"])) linha1.push("Finalizada em: " + esc(fmtDval(get(m, ["finalizada_em"]))));
+    if (linha1.length) h += '<div class="det">' + linha1.join(" · ") + "</div>";
+    var linha2 = [];
+    var os = get(m, ["número_os", "numero_os"]);
+    if (os) linha2.push("Nº da OS: " + esc(os));
+    var resp = get(m, ["responsáveis", "responsaveis"]);
+    if (resp) linha2.push("Responsáveis: " + esc(resp));
+    if (linha2.length) h += '<div class="det">' + linha2.join(" · ") + "</div>";
+    if (isSim(get(m, ["equipamento_parado"])) && get(m, ["data_parada"])) {
+      h += '<div class="det">Parado em: ' + esc(fmtDval(get(m, ["data_parada"]))) + "</div>";
+    }
+    h += "</div>";
+    return h;
+  }).join("");
+  html += "</div>";
+
   var ov = openOverlay(html);
   ov.querySelector("[data-close-overlay]").addEventListener("click", function () { openGruaGt = null; closeOverlay(); });
   var editBtn = ov.querySelector('[data-act="edit-grua"]');
   if (editBtn) editBtn.addEventListener("click", function () { openGruaForm(g); });
+  var pdfBtn = ov.querySelector('[data-act="gerar-relatorio"]');
+  if (pdfBtn) pdfBtn.addEventListener("click", function () {
+    pdfBtn.disabled = true; pdfBtn.textContent = "Enviando pedido…";
+    api("addPedidoPdf", { grua: gt }).then(function (res) {
+      if (!res.ok) throw new Error(res.error || "Erro ao enviar o pedido.");
+      toast("Pedido enviado! A Muse vai mandar o relatório aqui no WhatsApp.");
+    }).catch(function (e) {
+      toast(e.message, true);
+    }).then(function () {
+      pdfBtn.disabled = false; pdfBtn.textContent = "Gerar relatório";
+    });
+  });
   bindPendActions(ov);
 }
 function bindPendActions(root) {
