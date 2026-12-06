@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Controle Operacional — Equipe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f2f3f5;
+    --surface:#ffffff;
+    --surface-2:#e9ebee;
+    --ink:#1c2126;
+    --ink-2:#4c565f;
+    --ink-3:#7d8791;
+    --line:#d8dce1;
+    --accent:#e85d04;
+    --accent-ink:#ffffff;
+    --accent-soft:#fdeee2;
+    --ok:#1e7d46;
+    --ok-soft:#e2f2e8;
+    --warn:#9a6a00;
+    --warn-soft:#fdf3d7;
+    --danger:#b3261e;
+    --danger-soft:#fbe7e5;
+    --info:#175cd3;
+    --info-soft:#e5eefc;
+    --shadow:0 10px 30px rgba(20,26,32,.16);
+    --radius:10px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14171a;
+      --surface:#1f2429;
+      --surface-2:#2a3036;
+      --ink:#eef1f4;
+      --ink-2:#b7c0c9;
+      --ink-3:#8a95a0;
+      --line:#363e46;
+      --accent:#f4741f;
+      --accent-soft:#3a2413;
+      --ok:#4cc07c;
+      --ok-soft:#173527;
+      --warn:#e3b341;
+      --warn-soft:#38300f;
+      --danger:#f08a83;
+      --danger-soft:#3d1d1a;
+      --info:#7aa7f0;
+      --info-soft:#1c2c47;
+      --shadow:0 10px 30px rgba(0,0,0,.5);
+    }
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:"Barlow",system-ui,sans-serif;
+    background:var(--bg);color:var(--ink);
+    font-size:16px;line-height:1.45;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  h1,h2,h3,.cond{font-family:"Barlow Semi Condensed","Barlow",sans-serif}
+  button{font:inherit;cursor:pointer}
+  input,select,textarea{font:inherit;color:var(--ink)}
+  .hidden{display:none !important}
+
+  /* ---------- Login ---------- */
+  #loginView{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .login-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:28px 22px;width:100%;max-width:400px;box-shadow:var(--shadow)}
+  .login-card .mark{width:52px;height:52px;border-radius:12px;background:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+  .login-card .mark svg{width:30px;height:30px;stroke:#fff}
+  .login-card h1{font-size:28px;font-weight:700;letter-spacing:.2px;line-height:1.1}
+  .login-card p.sub{color:var(--ink-2);margin:6px 0 20px;font-size:15px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+  .field input,.field select,.field textarea{
+    width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;
+    background:var(--surface);min-height:46px;
+  }
+  .field textarea{min-height:80px;resize:vertical}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+  .login-err{background:var(--danger-soft);color:var(--danger);border-radius:8px;padding:10px 12px;font-size:14px;margin-bottom:14px;font-weight:500}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    border:none;border-radius:8px;padding:0 18px;min-height:46px;
+    font-weight:600;font-size:16px;background:var(--surface-2);color:var(--ink);
+  }
+  .btn.primary{background:var(--accent);color:var(--accent-ink)}
+  .btn.ok{background:var(--ok);color:#fff}
+  .btn.ghost{background:transparent;border:1px solid var(--line)}
+  .btn.danger{background:var(--danger-soft);color:var(--danger)}
+  .btn.small{min-height:38px;padding:0 13px;font-size:14px;border-radius:7px}
+  .btn.block{width:100%}
+  .btn:disabled{opacity:.55;cursor:default}
+  .btn:active{transform:translateY(1px)}
+
+  /* ---------- App frame ---------- */
+  #appView{max-width:760px;margin:0 auto;padding:0 14px 90px}
+  .topbar{
+    position:sticky;top:0;z-index:30;background:var(--bg);
+    display:flex;align-items:center;gap:10px;padding:12px 2px 10px;
+  }
+  .topbar .who{flex:1;min-width:0}
+  .topbar .who .name{font-family:"Barlow Semi Condensed",sans-serif;font-size:21px;font-weight:700;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topbar .who .role{font-size:13px;color:var(--ink-3)}
+  .icon-btn{
+    width:44px;height:44px;border-radius:9px;border:1px solid var(--line);
+    background:var(--surface);display:flex;align-items:center;justify-content:center;flex:none;
+  }
+  .icon-btn svg{width:21px;height:21px;stroke:var(--ink-2)}
+  .icon-btn.spinning svg{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .tabs{
+    position:sticky;top:68px;z-index:29;background:var(--bg);
+    display:flex;gap:6px;padding:4px 0 10px;overflow-x:auto;scrollbar-width:none;
+  }
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    flex:1 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);
+    border-radius:999px;padding:9px 13px;font-weight:600;font-size:14.5px;min-height:40px;
+    display:inline-flex;align-items:center;gap:7px;justify-content:center;
+  }
+  .tab .n{background:var(--surface-2);color:var(--ink-2);border-radius:999px;font-size:12.5px;padding:1px 8px;font-weight:700}
+  .tab.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .tab.active .n{background:var(--accent);color:#fff}
+
+  .toolbar{display:flex;gap:8px;margin:2px 0 12px}
+  .toolbar .search{flex:1;position:relative;min-width:0}
+  .toolbar .search input{
+    width:100%;padding:10px 12px 10px 38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-height:46px;
+  }
+  .toolbar .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:19px;height:19px;stroke:var(--ink-3)}
+  .fab-add{min-height:46px;white-space:nowrap}
+
+  /* ---------- Resumo (aba Gruas) ---------- */
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  @media (min-width:560px){.summary{grid-template-columns:repeat(6,1fr)}}
+  .sum-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:10px 10px 9px;text-align:left;color:var(--ink);width:100%;
+  }
+  .sum-card .v{font-family:"Barlow Semi Condensed",sans-serif;font-size:26px;font-weight:700;line-height:1}
+  .sum-card .l{font-size:12.5px;color:var(--ink-2);font-weight:600;text-transform:uppercase;letter-spacing:.3px;margin-top:3px}
+  .sum-card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .sum-card .v.ok{color:var(--ok)} .sum-card .v.warn{color:var(--warn)} .sum-card .v.danger{color:var(--danger)} .sum-card .v.info{color:var(--info)}
+
+  /* ---------- Cards ---------- */
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:13px 14px;margin-bottom:9px;text-align:left;width:100%;display:block;color:var(--ink);
+  }
+  button.card:active{background:var(--surface-2)}
+  .card .row1{display:flex;align-items:flex-start;gap:8px}
+  .card .svc{font-family:"Barlow Semi Condensed",sans-serif;font-size:19px;font-weight:600;line-height:1.15;flex:1}
+  .card .meta{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:6px;color:var(--ink-2);font-size:14.5px}
+  .card .meta b{color:var(--ink);font-weight:600}
+  .card .prev-line{margin-top:7px;font-size:14px;color:var(--ink-2)}
+  .card .card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+  .badge{
+    display:inline-flex;align-items:center;border-radius:5px;padding:2px 8px;
+    font-size:12.5px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;white-space:nowrap;
+  }
+  .badge.st-operacional{background:var(--ok-soft);color:var(--ok)}
+  .badge.st-restricao{background:var(--warn-soft);color:var(--warn)}
+  .badge.st-inoperante{background:var(--danger-soft);color:var(--danger)}
+  .badge.sit-operacao{background:var(--info-soft);color:var(--info)}
+  .badge.sit-mobilizacao{background:var(--accent-soft);color:var(--accent)}
+  .badge.sit-patio{background:var(--surface-2);color:var(--ink-2)}
+  .badge.crit-critica{background:var(--danger-soft);color:var(--danger)}
+  .badge.crit-media{background:var(--warn-soft);color:var(--warn)}
+  .badge.crit-baixa{background:var(--surface-2);color:var(--ink-2)}
+  .badge.impede{background:var(--danger);color:#fff}
+  .badge.pend-status{background:var(--info-soft);color:var(--info);text-transform:none;letter-spacing:0}
+  .badge.resolvida{background:var(--ok-soft);color:var(--ok)}
+  .badge.leitura{background:var(--warn-soft);color:var(--warn);margin-top:3px}
+  .badge.simnao-sim{background:var(--ok-soft);color:var(--ok)}
+  .badge.simnao-nao{background:var(--surface-2);color:var(--ink-3)}
+  .empty{
+    text-align:center;color:var(--ink-3);padding:38px 18px;border:1px dashed var(--line);
+    border-radius:var(--radius);font-size:15px;background:var(--surface);
+  }
+  .section-note{font-size:13.5px;color:var(--ink-3);margin:0 2px 10px}
+  .notice{
+    background:var(--info-soft);color:var(--ink);border-radius:8px;padding:11px 13px;
+    font-size:14.5px;margin-bottom:14px;line-height:1.5;
+  }
+  .notice b{color:var(--info)}
+
+  /* ---------- Detail overlay ---------- */
+  .overlay{
+    position:fixed;inset:0;z-index:50;background:var(--bg);
+    overflow-y:auto;overscroll-behavior:contain;
+  }
+  .overlay-inner{max-width:760px;margin:0 auto;padding:0 14px 60px}
+  .ov-head{
+    position:sticky;top:0;background:var(--bg);z-index:5;
+    display:flex;align-items:center;gap:10px;padding:12px 0 10px;
+  }
+  .ov-head h2{flex:1;font-size:23px;font-weight:700;line-height:1.1;min-width:0}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:15px 14px;margin-bottom:11px}
+  .panel h3{font-size:17px;font-weight:700;margin-bottom:10px;letter-spacing:.2px}
+  .kv{display:grid;grid-template-columns:128px 1fr;gap:5px 12px;font-size:15px}
+  .kv dt{color:var(--ink-3);font-weight:500}
+  .kv dd{font-weight:500;word-break:break-word}
+  .actions-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:11px}
+  .pend-row{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+  .pend-row:first-of-type{border-top:none}
+  .pend-row .p{font-weight:600}
+  .pend-row .det{color:var(--ink-2);font-size:14px;margin-top:2px;display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center}
+
+  /* ---------- Modal ---------- */
+  .modal-back{
+    position:fixed;inset:0;z-index:60;background:rgba(10,14,18,.55);
+    display:flex;align-items:flex-end;justify-content:center;
+  }
+  @media (min-width:640px){.modal-back{align-items:center;padding:20px}}
+  .modal{
+    background:var(--surface);width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;
+    border-radius:14px 14px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));
+  }
+  @media (min-width:640px){.modal{border-radius:14px}}
+  .modal h2{font-size:23px;font-weight:700;margin-bottom:14px}
+  .modal .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:480px){.modal .row2{grid-template-columns:1fr}}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{
+    border:1px solid var(--line);background:var(--surface);border-radius:999px;
+    padding:8px 13px;font-size:14.5px;font-weight:500;min-height:40px;color:var(--ink);
+  }
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .modal .foot{display:flex;gap:8px;margin-top:16px}
+  .modal .foot .btn{flex:1}
+
+  /* ---------- Toast / status ---------- */
+  #toast{
+    position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:9px;font-weight:600;font-size:15px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:90;max-width:92vw;text-align:center;box-shadow:var(--shadow);
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #toast.err{background:var(--danger);color:#fff}
+  .loading-box{text-align:center;padding:52px 20px;color:var(--ink-3)}
+  .spinner{width:34px;height:34px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:0 auto 14px;animation:spin .8s linear infinite}
+  @media (prefers-reduced-motion: reduce){
+    .spinner,.icon-btn.spinning svg{animation:none}
+    .btn:active{transform:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginView" class="hidden">
+  <form class="login-card" id="loginForm">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20V9.5L18 4v16"/><path d="M6 20h12"/><path d="M2 20h20"/><path d="M10 20v-4h4v4"/></svg>
+    </div>
+    <h1>Controle Operacional de Grua</h1>
+    <p class="sub">Entre como admin para mexer nos dados, ou como Visitante para só consultar.</p>
+    <div class="login-err hidden" id="loginErr"></div>
+    <div class="field">
+      <label for="loginNome">Usuário</label>
+      <select id="loginNome" required>
+        <option value="admin">admin</option>
+        <option value="Visitante">Visitante</option>
+      </select>
+    </div>
+    <div class="field" id="senhaField">
+      <label for="loginSenha">Senha</label>
+      <input type="password" id="loginSenha" autocomplete="current-password" required placeholder="Senha do admin">
+    </div>
+    <button type="submit" class="btn primary block" id="loginBtn">Entrar</button>
+  </form>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="appView" class="hidden">
+  <div class="topbar">
+    <div class="who">
+      <div class="name" id="whoName">—</div>
+      <div class="role">Controle Operacional · base compartilhada</div>
+      <span class="badge leitura hidden" id="roBadge">Somente leitura</span>
+    </div>
+    <button class="icon-btn" id="refreshBtn" title="Atualizar" aria-label="Atualizar">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+    <button class="icon-btn" id="logoutBtn" title="Sair" aria-label="Sair">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+    </button>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="gruas">Gruas <span class="n" id="nGruas">0</span></button>
+    <button class="tab" data-tab="pendencias">Pendências <span class="n" id="nPend">0</span></button>
+    <button class="tab" data-tab="resolvidas">Resolvidas <span class="n" id="nRes">0</span></button>
+    <button class="tab" data-tab="movimentacao">Movimentação <span class="n" id="nMov">0</span></button>
+    <button class="tab" data-tab="retrofit">Retrofit e Compatibilidade</button>
+  </nav>
+
+  <div id="tabContent"></div>
+</div>
+
+<div id="overlayRoot"></div>
+<div id="modalRoot"></div>
+
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+var API = "https://script.google.com/macros/s/AKfycbxN7ousDRt-H8_NtK9-4kW4XkHkMklV8OBa0RMnOnr__u9WOf6_hTQY8U-PpBPouVdY/exec";
+var CRITICIDADES = ["Crítica", "Média", "Baixa"];
+var PEND_STATUS = ["Faltando", "Em manutenção", "Em compra"];
+var SISTEMAS = ["Geral", "PLC/Comunicação", "Elevação", "Giro", "Carrinho"];
+
+var creds = null;
+try { creds = JSON.parse(localStorage.getItem("controle_equipe_login") || "null"); } catch (e) { creds = null; }
+
+var DB = { gruas: [], pendencias: [], pendenciasResolvidas: [], movimentacoes: [], retrofit: [], compatInversores: [], compatModulos: [] };
+var currentTab = "gruas";
+var searchTerm = "";
+var gruaFilter = ""; /* "", "Operacional", "Restrição", "Inoperante", "operacao", "mobilizacao" */
+
+/* ---------------- helpers ---------------- */
+function $(sel, root) { return (root || document).querySelector(sel); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function norm(s) {
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+function get(o, keys) {
+  if (!o) return "";
+  for (var i = 0; i < keys.length; i++) {
+    var v = o[keys[i]];
+    if (v !== undefined && v !== null && v !== "") return v;
+  }
+  return "";
+}
+function parseDT(v) {
+  if (!v) return null;
+  if (v instanceof Date) return isNaN(v) ? null : v;
+  var s = String(v).trim();
+  var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0));
+  var iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?/);
+  if (iso) return new Date(+iso[1], +iso[2] - 1, +iso[3], +(iso[4] || 0), +(iso[5] || 0));
+  var d = new Date(s);
+  return isNaN(d) ? null : d;
+}
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function fmtD(d) { return d ? pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear() : ""; }
+function fmtDval(v) { var d = parseDT(v); return d ? fmtD(d) : (v ? String(v) : "—"); }
+function toDateInput(d) { return d ? d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) : ""; }
+function fromInput(val) {
+  if (!val) return "";
+  var m = String(val).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!m) return "";
+  var d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return isNaN(d) ? "" : fmtD(d);
+}
+function todayStr() { return fmtD(new Date()); }
+function toast(msg, isErr) {
+  var t = $("#toast");
+  t.textContent = msg;
+  t.className = isErr ? "show err" : "show";
+  clearTimeout(t._h);
+  t._h = setTimeout(function () { t.className = ""; }, 3400);
+}
+function uid() {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+    var r = Math.random() * 16 | 0, v = c === "x" ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+function isSim(v) { return norm(v) === "sim"; }
+function isAdmin() { return !!(creds && creds.admin === true); }
+function isVisitante() { return !!(creds && creds.papel === "visitante"); }
+
+/* ---------------- Campos (nomes da base compartilhada) ---------------- */
+function gtOf(g) { return String(get(g, ["gt", "codigo", "grua", "código"]) || ""); }
+function obraOf(g) { return String(get(g, ["obra_local", "obraLocal", "obra"]) || ""); }
+function modeloOf(g) { return String(get(g, ["modelo"]) || ""); }
+function respOf(g) { return String(get(g, ["responsavel", "responsável"]) || ""); }
+function obsOf(g) { return String(get(g, ["observacao", "observação", "obs"]) || ""); }
+function pendGrua(p) { return String(get(p, ["grua", "gt"]) || ""); }
+function pendImpede(p) { return String(get(p, ["impede_operacao", "impedeOperacao", "impede_operação"]) || ""); }
+function movOrigem(m) { return String(get(m, ["retirado_de", "retirada_de", "retiradaDe", "origem"]) || ""); }
+function movDestino(m) { return String(get(m, ["destino", "instalado_em"]) || ""); }
+function movImpede(m) { return String(get(m, ["impede_operacao", "impedeOperacao", "impede_operação"]) || ""); }
+
+/* Status da grua: recalculado das pendências abertas, igual ao painel.
+   Impede operação = Inoperante; outra pendência aberta = Restrição; nenhuma = Operacional. */
+function pendenciasDaGrua(gt) {
+  var alvo = norm(gt);
+  return DB.pendencias.filter(function (p) { return norm(pendGrua(p)) === alvo; });
+}
+function statusDaGrua(g) {
+  var declarado = String(get(g, ["status", "status_automatico"]) || "");
+  var pends = pendenciasDaGrua(gtOf(g));
+  if (!pends.length && declarado) return declarado;
+  if (pends.some(function (p) { return isSim(pendImpede(p)); })) return "Inoperante";
+  if (pends.length) return "Restrição";
+  return "Operacional";
+}
+/* Situação: derivada da observação, igual ao painel.
+   "Em Operação" exato → Em Operação; começa com "Mob" → Em Mobilização (resto = destino); senão Disponível no pátio. */
+function situacaoDaGrua(g) {
+  var obs = String(obsOf(g) || "").trim();
+  if (norm(obs) === "em operacao") return { tipo: "operacao", label: "Em Operação", destino: "" };
+  if (/^mob/i.test(obs)) return { tipo: "mobilizacao", label: "Em Mobilização", destino: obs.replace(/^mob(ilizacao|ilização)?/i, "").trim() };
+  return { tipo: "patio", label: "Disponível no pátio", destino: "" };
+}
+
+/* ---------------- API ---------------- */
+function api(action, data) {
+  var payload = {};
+  if (creds) { payload.nome = creds.nome; payload.senha = creds.senha; }
+  if (data) for (var k in data) payload[k] = data[k];
+  var url = API + "?action=" + encodeURIComponent(action) + "&data=" + encodeURIComponent(JSON.stringify(payload));
+  return fetch(url).then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  });
+}
+function loadAll(showSpin) {
+  var btn = $("#refreshBtn");
+  if (showSpin && btn) btn.classList.add("spinning");
+  return api("list").then(function (res) {
+    if (!res.ok) {
+      if (/acesso negado/i.test(res.error || "")) { doLogout(); toast("Sessão expirada. Entre de novo.", true); }
+      throw new Error(res.error || "Erro ao carregar.");
+    }
+    DB.gruas = res.gruas || [];
+    DB.pendencias = res.pendencias || [];
+    DB.pendenciasResolvidas = res.pendenciasResolvidas || res.pendencias_resolvidas || [];
+    DB.movimentacoes = res.movimentacoes || [];
+    DB.retrofit = res.retrofit || [];
+    DB.compatInversores = res.compatInversores || res.compat_inversores || [];
+    DB.compatModulos = res.compatModulos || res.compat_modulos || [];
+    render();
+  }).catch(function (e) {
+    toast("Não foi possível atualizar: " + e.message, true);
+  }).then(function () {
+    if (btn) btn.classList.remove("spinning");
+  });
+}
+function gruaByGt(gt) {
+  var alvo = norm(gt);
+  for (var i = 0; i < DB.gruas.length; i++) if (norm(gtOf(DB.gruas[i])) === alvo) return DB.gruas[i];
+  return null;
+}
+function pendById(id) {
+  var i;
+  for (i = 0; i < DB.pendencias.length; i++) if (String(DB.pendencias[i].id) === String(id)) return DB.pendencias[i];
+  for (i = 0; i < DB.pendenciasResolvidas.length; i++) if (String(DB.pendenciasResolvidas[i].id) === String(id)) return DB.pendenciasResolvidas[i];
+  return null;
+}
+function movById(id) {
+  for (var i = 0; i < DB.movimentacoes.length; i++) if (String(DB.movimentacoes[i].id) === String(id)) return DB.movimentacoes[i];
+  return null;
+}
+function gruasDatalistHTML() {
+  if (!DB.gruas.length) return "";
+  return '<datalist id="gruasList">' + DB.gruas.map(function (g) {
+    return '<option value="' + esc(gtOf(g)) + '">' + esc(obraOf(g)) + "</option>";
+  }).join("") + "</datalist>";
+}
+
+/* ---------------- Login ---------------- */
+function syncSenhaField() {
+  var isVisitanteLogin = $("#loginNome").value === "Visitante";
+  var field = $("#senhaField");
+  var input = $("#loginSenha");
+  if (field) field.classList.toggle("hidden", isVisitanteLogin);
+  if (input) {
+    input.required = !isVisitanteLogin;
+    if (isVisitanteLogin) input.value = "";
+  }
+}
+$("#loginNome").addEventListener("change", syncSenhaField);
+function showLogin() {
+  $("#appView").classList.add("hidden");
+  $("#loginView").classList.remove("hidden");
+  syncSenhaField();
+}
+function doLogout() {
+  creds = null;
+  try { localStorage.removeItem("controle_equipe_login"); } catch (e) {}
+  closeOverlay(); closeModal();
+  showLogin();
+}
+$("#loginForm").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var nome = $("#loginNome").value;
+  var senha = nome === "Visitante" ? "" : $("#loginSenha").value;
+  var err = $("#loginErr");
+  var btn = $("#loginBtn");
+  err.classList.add("hidden");
+  btn.disabled = true; btn.textContent = "Entrando…";
+  fetch(API + "?action=login&data=" + encodeURIComponent(JSON.stringify({ nome: nome, senha: senha })))
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (!res.ok) throw new Error(res.error || "Usuário ou senha inválidos.");
+      creds = { nome: res.nome, senha: senha, admin: res.admin === true, papel: res.papel || "" };
+      try { localStorage.setItem("controle_equipe_login", JSON.stringify(creds)); } catch (e) {}
+      $("#loginSenha").value = "";
+      enterApp();
+    })
+    .catch(function (e) {
+      err.textContent = e.message;
+      err.classList.remove("hidden");
+    })
+    .then(function () { btn.disabled = false; btn.textContent = "Entrar"; });
+});
+function enterApp() {
+  $("#loginView").classList.add("hidden");
+  $("#appView").classList.remove("hidden");
+  $("#whoName").textContent = creds.nome;
+  $("#roBadge").classList.toggle("hidden", !isVisitante());
+  $("#tabContent").innerHTML = '<div class="loading-box"><div class="spinner"></div>Carregando a base compartilhada…</div>';
+  loadAll(false);
+}
+$("#logoutBtn").addEventListener("click", doLogout);
+$("#refreshBtn").addEventListener("click", function () { loadAll(true); });
+
+/* ---------------- Tabs & render ---------------- */
+$("#tabs").addEventListener("click", function (ev) {
+  var b = ev.target.closest(".tab");
+  if (!b) return;
+  currentTab = b.getAttribute("data-tab");
+  var tabs = document.querySelectorAll(".tab");
+  for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle("active", tabs[i] === b);
+  render();
+});
+function counts() {
+  $("#nGruas").textContent = DB.gruas.length;
+  $("#nPend").textContent = DB.pendencias.length;
+  $("#nRes").textContent = DB.pendenciasResolvidas.length;
+  $("#nMov").textContent = DB.movimentacoes.length;
+}
+function render() {
+  counts();
+  var c = $("#tabContent");
+  if (currentTab === "gruas") c.innerHTML = viewGruas();
+  else if (currentTab === "pendencias") c.innerHTML = viewPendencias(false);
+  else if (currentTab === "resolvidas") c.innerHTML = viewPendencias(true);
+  else if (currentTab === "movimentacao") c.innerHTML = viewMovimentacoes();
+  else if (currentTab === "retrofit") c.innerHTML = viewRetrofit();
+  bindListEvents();
+}
+function statusBadge(st) {
+  var cls = { "Operacional": "st-operacional", "Restrição": "st-restricao", "Inoperante": "st-inoperante" }[st] || "st-restricao";
+  return '<span class="badge ' + cls + '">' + esc(st || "—") + "</span>";
+}
+function situacaoBadge(g) {
+  var s = situacaoDaGrua(g);
+  var cls = s.tipo === "operacao" ? "sit-operacao" : (s.tipo === "mobilizacao" ? "sit-mobilizacao" : "sit-patio");
+  var txt = s.label + (s.tipo === "mobilizacao" && s.destino ? " · " + s.destino : "");
+  return '<span class="badge ' + cls + '">' + esc(txt) + "</span>";
+}
+function critBadge(c) {
+  var cls = { "Crítica": "crit-critica", "Média": "crit-media", "Baixa": "crit-baixa" }[c] || "crit-baixa";
+  return c ? '<span class="badge ' + cls + '">' + esc(c) + "</span>" : "";
+}
+function impedeBadge(v) {
+  return isSim(v) ? '<span class="badge impede">Impede operação</span>' : "";
+}
+function toolbarHTML(placeholder, addLabel, addAction) {
+  return '<div class="toolbar"><div class="search">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>' +
+    '<input type="search" id="searchInput" placeholder="' + esc(placeholder) + '" value="' + esc(searchTerm) + '">' +
+    "</div>" +
+    (addAction && isAdmin() ? '<button class="btn primary fab-add" data-action="' + addAction + '">' + addLabel + "</button>" : "") + "</div>";
+}
+
+/* ---------------- Aba Gruas ---------------- */
+function resumoGruas() {
+  var r = { total: DB.gruas.length, operacional: 0, restricao: 0, inoperante: 0, operacao: 0, mobilizacao: 0 };
+  DB.gruas.forEach(function (g) {
+    var st = statusDaGrua(g);
+    if (st === "Operacional") r.operacional++;
+    else if (st === "Inoperante") r.inoperante++;
+    else r.restricao++;
+    var sit = situacaoDaGrua(g);
+    if (sit.tipo === "operacao") r.operacao++;
+    else if (sit.tipo === "mobilizacao") r.mobilizacao++;
+  });
+  return r;
+}
+function viewGruas() {
+  var r = resumoGruas();
+  var html = '<div class="summary">' +
+    sumCard("", r.total, "Total", "") +
+    sumCard("Operacional", r.operacional, "Operacionais", "ok") +
+    sumCard("Restrição", r.restricao, "Restrição", "warn") +
+    sumCard("Inoperante", r.inoperante, "Inoperantes", "danger") +
+    sumCard("operacao", r.operacao, "Em operação", "info") +
+    sumCard("mobilizacao", r.mobilizacao, "Em mobilização", "") +
+    "</div>";
+  html += toolbarHTML("Buscar por GT ou obra…", "", "");
+  var list = DB.gruas.slice();
+  list.sort(function (a, b) { return gtOf(a).localeCompare(gtOf(b), "pt-BR", { numeric: true }); });
+  if (gruaFilter) {
+    list = list.filter(function (g) {
+      if (gruaFilter === "operacao") return situacaoDaGrua(g).tipo === "operacao";
+      if (gruaFilter === "mobilizacao") return situacaoDaGrua(g).tipo === "mobilizacao";
+      return statusDaGrua(g) === gruaFilter;
+    });
+  }
+  if (searchTerm) {
+    var t = norm(searchTerm);
+    list = list.filter(function (g) {
+      return norm(gtOf(g) + " " + obraOf(g) + " " + modeloOf(g)).indexOf(t) >= 0;
+    });
+  }
+  if (!list.length) {
+    html += '<div class="empty">' + (searchTerm || gruaFilter ? "Nenhuma grua encontrada com esse filtro." : "Nenhuma grua cadastrada na base.") + "</div>";
+    return html;
+  }
+  html += list.map(function (g) {
+    var pends = pendenciasDaGrua(gtOf(g));
+    var crit = pends.filter(function (p) { return norm(p.criticidade) === "critica"; }).length;
+    var h = '<button class="card" data-open-grua="' + esc(gtOf(g)) + '">';
+    h += '<div class="row1"><div class="svc">' + esc(gtOf(g)) + "</div>" + statusBadge(statusDaGrua(g)) + "</div>";
+    h += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + situacaoBadge(g) + "</div>";
+    h += '<div class="meta">';
+    if (modeloOf(g)) h += "<span>Modelo: <b>" + esc(modeloOf(g)) + "</b></span>";
+    if (obraOf(g)) h += "<span>Obra: <b>" + esc(obraOf(g)) + "</b></span>";
+    h += "<span>Pendências: <b>" + pends.length + "</b></span>";
+    if (crit) h += "<span>Críticas: <b>" + crit + "</b></span>";
+    h += "</div></button>";
+    return h;
+  }).join("");
+  return html;
+}
+function sumCard(filter, value, label, cls) {
+  return '<button class="sum-card' + (gruaFilter === filter && filter !== "" ? " on" : "") + '" data-sum-filter="' + esc(filter) + '">' +
+    '<div class="v ' + cls + '">' + value + '</div><div class="l">' + esc(label) + "</div></button>";
+}
+
+/* ---------------- Aba Pendências / Resolvidas ---------------- */
+function pendCard(p, resolvida) {
+  var h = '<div class="card">';
+  h += '<div class="row1"><div class="svc">' + esc(p.item || "Pendência") + "</div>" + critBadge(p.criticidade) + "</div>";
+  h += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">';
+  if (resolvida) h += '<span class="badge resolvida">Resolvida</span>';
+  else if (p.status) h += '<span class="badge pend-status">' + esc(p.status) + "</span>";
+  h += impedeBadge(pendImpede(p));
+  h += "</div>";
+  h += '<div class="meta">';
+  if (pendGrua(p)) h += "<span>Grua: <b>" + esc(pendGrua(p)) + "</b></span>";
+  if (p.sistema) h += "<span>Sistema: <b>" + esc(p.sistema) + "</b></span>";
+  var atual = get(p, ["data_atualizacao", "dataAtualizacao"]);
+  if (atual) h += "<span>Atualizada: <b>" + fmtDval(atual) + "</b></span>";
+  h += "</div>";
+  if (resolvida) {
+    var quem = get(p, ["resolvido_por", "resolvida_por", "quem_resolveu"]);
+    var quando = get(p, ["resolvida_em", "resolvido_em"]);
+    var det = [];
+    if (quem) det.push("Resolvida por " + esc(quem));
+    if (quando) det.push(fmtDval(quando));
+    if (det.length) h += '<div class="prev-line">' + det.join(" · ") + "</div>";
+  }
+  var obs = get(p, ["observacao", "observação"]);
+  if (obs) h += '<div class="prev-line">' + esc(obs) + "</div>";
+  if (!resolvida && isAdmin()) {
+    h += '<div class="card-actions">' +
+      '<button class="btn ok small" data-resolver="' + esc(p.id) + '">Resolver</button>' +
+      '<button class="btn ghost small" data-edit-pend="' + esc(p.id) + '">Editar</button>' +
+      "</div>";
+  }
+  h += "</div>";
+  return h;
+}
+function viewPendencias(resolvidas) {
+  var src = resolvidas ? DB.pendenciasResolvidas : DB.pendencias;
+  var list = src.slice();
+  list.sort(function (a, b) {
+    var g = pendGrua(a).localeCompare(pendGrua(b), "pt-BR", { numeric: true });
+    if (g) return g;
+    var ordem = { "Crítica": 0, "Média": 1, "Baixa": 2 };
+    return (ordem[a.criticidade] != null ? ordem[a.criticidade] : 3) - (ordem[b.criticidade] != null ? ordem[b.criticidade] : 3);
+  });
+  if (searchTerm) {
+    var t = norm(searchTerm);
+    list = list.filter(function (p) {
+      return norm(pendGrua(p) + " " + (p.item || "") + " " + (p.sistema || "")).indexOf(t) >= 0;
+    });
+  }
+  var html = resolvidas
+    ? toolbarHTML("Buscar por grua, item ou sistema…", "", "")
+    : toolbarHTML("Buscar por grua, item ou sistema…", "+ Nova", "nova-pendencia");
+  if (!list.length) {
+    html += '<div class="empty">' + (searchTerm ? "Nada encontrado para essa busca." : (resolvidas ? "Nenhuma pendência resolvida ainda." : "Nenhuma pendência aberta. Toque em + Nova para criar.")) + "</div>";
+    return html;
+  }
+  html += list.map(function (p) { return pendCard(p, resolvidas); }).join("");
+  return html;
+}
+
+/* ---------------- Aba Movimentação ---------------- */
+function viewMovimentacoes() {
+  var list = DB.movimentacoes.slice();
+  list.sort(function (a, b) {
+    var da = parseDT(a.data), db = parseDT(b.data);
+    if (da && db) return db - da;
+    if (db) return 1;
+    if (da) return -1;
+    return 0;
+  });
+  if (searchTerm) {
+    var t = norm(searchTerm);
+    list = list.filter(function (m) {
+      return norm((m["peça"] || m.peca || "") + " " + movOrigem(m) + " " + movDestino(m) + " " + (m.sistema || "")).indexOf(t) >= 0;
+    });
+  }
+  var html = toolbarHTML("Buscar por peça, grua ou sistema…", "+ Nova", "nova-movimentacao");
+  if (!list.length) {
+    html += '<div class="empty">' + (searchTerm ? "Nada encontrado para essa busca." : "Nenhuma movimentação registrada ainda.") + "</div>";
+    return html;
+  }
+  html += list.map(function (m) {
+    var peca = get(m, ["peça", "peca"]);
+    var h = '<div class="card">';
+    h += '<div class="row1"><div class="svc">' + esc(peca || "Peça") + "</div></div>";
+    h += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + impedeBadge(movImpede(m)) + "</div>";
+    h += '<div class="meta">';
+    if (m.data) h += "<span>Data: <b>" + fmtDval(m.data) + "</b></span>";
+    h += "<span><b>" + esc(movOrigem(m) || "—") + "</b> → <b>" + esc(movDestino(m) || "—") + "</b></span>";
+    var qtd = get(m, ["quantidade"]);
+    if (qtd !== "") h += "<span>Qtd: <b>" + esc(qtd) + "</b></span>";
+    if (m.sistema) h += "<span>Sistema: <b>" + esc(m.sistema) + "</b></span>";
+    if (m.responsavel || m["responsável"]) h += "<span>Responsável: <b>" + esc(m.responsavel || m["responsável"]) + "</b></span>";
+    h += "</div>";
+    if (m.motivo) h += '<div class="prev-line">Motivo: ' + esc(m.motivo) + "</div>";
+    var obs = get(m, ["observacao", "observação"]);
+    if (obs) h += '<div class="prev-line">' + esc(obs) + "</div>";
+    if (isAdmin()) {
+      h += '<div class="card-actions">' +
+        '<button class="btn ghost small" data-edit-mov="' + esc(m.id) + '">Editar</button>' +
+        '<button class="btn danger small" data-del-mov="' + esc(m.id) + '">Excluir</button>' +
+        "</div>";
+    }
+    h += "</div>";
+    return h;
+  }).join("");
+  return html;
+}
+
+/* ---------------- Aba Retrofit e Compatibilidade ---------------- */
+function simNaoBadge(v) {
+  if (v === "" || v == null) return '<span style="color:var(--ink-3)">—</span>';
+  return isSim(v) ? '<span class="badge simnao-sim">Sim</span>' : '<span class="badge simnao-nao">Não</span>';
+}
+function viewRetrofit() {
+  var html = "";
+  /* Retrofit por grua */
+  html += '<div class="panel"><h3>Retrofit por grua</h3>';
+  if (!DB.retrofit.length) {
+    html += '<p style="color:var(--ink-3);font-size:14.5px">Sem dados de retrofit na base.</p>';
+  } else {
+    var rets = DB.retrofit.slice().sort(function (a, b) {
+      return String(get(a, ["grua", "gt"])).localeCompare(String(get(b, ["grua", "gt"])), "pt-BR", { numeric: true });
+    });
+    html += rets.map(function (r) {
+      var series = [];
+      var s1 = get(r, ["serie_s1", "serieS1"]), s2 = get(r, ["serie_s2", "serieS2"]), sp = get(r, ["serie_poltrona", "seriePoltrona"]);
+      if (s1) series.push("Série S1: " + esc(s1));
+      if (s2) series.push("Série S2: " + esc(s2));
+      if (sp) series.push("Série poltrona: " + esc(sp));
+      var h = '<div class="pend-row"><div class="p">' + esc(get(r, ["grua", "gt"]) || "Grua") + "</div>";
+      h += '<div class="det"><span>Painel S1: ' + simNaoBadge(get(r, ["painel_s1", "painelS1"])) + "</span>" +
+        '<span>S2 elevação: ' + simNaoBadge(get(r, ["painel_s2", "painelS2"])) + "</span>" +
+        '<span>Módulo de poltrona: ' + simNaoBadge(get(r, ["modulo_poltrona", "moduloPoltrona"])) + "</span></div>";
+      if (series.length) h += '<div class="det">' + series.join(" · ") + "</div>";
+      h += "</div>";
+      return h;
+    }).join("");
+  }
+  html += "</div>";
+  /* Compatibilidade de inversores */
+  html += '<div class="panel"><h3>Compatibilidade de inversores</h3>';
+  if (!DB.compatInversores.length) {
+    html += '<p style="color:var(--ink-3);font-size:14.5px">Sem dados de compatibilidade de inversores na base.</p>';
+  } else {
+    html += DB.compatInversores.map(function (c) {
+      var det = [];
+      if (c.sistema) det.push("Sistema: " + esc(c.sistema));
+      var mod = get(c, ["modelo_inversor", "modeloInversor", "modelo"]);
+      if (mod) det.push("Inversor: " + esc(mod));
+      var cod = get(c, ["codigo_liebherr", "codigoLiebherr"]);
+      if (cod) det.push("Cód. Liebherr: " + esc(cod));
+      if (c.status) det.push("Status: " + esc(c.status));
+      var h = '<div class="pend-row"><div class="p">' + esc(get(c, ["grua", "gt"]) || "Grua") + "</div>";
+      if (det.length) h += '<div class="det">' + det.join(" · ") + "</div>";
+      var obs = get(c, ["observacao", "observação"]);
+      if (obs) h += '<div class="det">' + esc(obs) + "</div>";
+      h += "</div>";
+      return h;
+    }).join("");
+  }
+  html += "</div>";
+  /* Compatibilidade de módulos AC31 */
+  html += '<div class="panel"><h3>Compatibilidade de módulos AC31</h3>';
+  if (!DB.compatModulos.length) {
+    html += '<p style="color:var(--ink-3);font-size:14.5px">Sem dados de compatibilidade de módulos na base.</p>';
+  } else {
+    html += DB.compatModulos.map(function (c) {
+      var det = [];
+      var gr = get(c, ["grua", "gt"]);
+      if (gr) det.push("Grua: " + esc(gr));
+      var disp = get(c, ["disponivel_gruas", "disponivelGruas"]);
+      if (disp !== "") det.push("Em gruas: " + esc(disp));
+      var est = get(c, ["estoque"]);
+      if (est !== "") det.push("Estoque: " + esc(est));
+      var ind = get(c, ["indice", "índice"]);
+      if (ind) det.push("Índice: " + esc(ind));
+      if (c.status) det.push("Status: " + esc(c.status));
+      var h = '<div class="pend-row"><div class="p">' + esc(get(c, ["modulo", "módulo"]) || "Módulo") + "</div>";
+      if (det.length) h += '<div class="det">' + det.join(" · ") + "</div>";
+      var obs = get(c, ["observacao", "observação"]);
+      if (obs) h += '<div class="det">' + esc(obs) + "</div>";
+      h += "</div>";
+      return h;
+    }).join("");
+  }
+  html += "</div>";
+  return html;
+}
+
+/* ---------------- Lista: eventos ---------------- */
+function bindListEvents() {
+  var si = $("#searchInput");
+  if (si) {
+    si.addEventListener("input", function () {
+      searchTerm = si.value;
+      var pos = si.selectionStart;
+      render();
+      var nsi = $("#searchInput");
+      if (nsi) { nsi.focus(); try { nsi.setSelectionRange(pos, pos); } catch (e) {} }
+    });
+  }
+  var c = $("#tabContent");
+  c.querySelectorAll("[data-sum-filter]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var f = el.getAttribute("data-sum-filter");
+      gruaFilter = (gruaFilter === f) ? "" : f;
+      render();
+    });
+  });
+  c.querySelectorAll("[data-open-grua]").forEach(function (el) {
+    el.addEventListener("click", function () { openGruaDetail(el.getAttribute("data-open-grua")); });
+  });
+  c.querySelectorAll("[data-resolver]").forEach(function (el) {
+    el.addEventListener("click", function () { resolverPendencia(el.getAttribute("data-resolver")); });
+  });
+  c.querySelectorAll("[data-edit-pend]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var p = pendById(el.getAttribute("data-edit-pend"));
+      if (p) openPendForm(p);
+    });
+  });
+  c.querySelectorAll("[data-edit-mov]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var m = movById(el.getAttribute("data-edit-mov"));
+      if (m) openMovForm(m);
+    });
+  });
+  c.querySelectorAll("[data-del-mov]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var m = movById(el.getAttribute("data-del-mov"));
+      if (m) confirmDeleteMov(m);
+    });
+  });
+  c.querySelectorAll("[data-action]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var a = el.getAttribute("data-action");
+      if (a === "nova-pendencia") openPendForm(null);
+      else if (a === "nova-movimentacao") openMovForm(null);
+    });
+  });
+}
+
+/* ---------------- Overlay / modal ---------------- */
+function openOverlay(html) {
+  $("#overlayRoot").innerHTML = '<div class="overlay"><div class="overlay-inner">' + html + "</div></div>";
+  var ov = $(".overlay");
+  ov.scrollTop = 0;
+  document.body.style.overflow = "hidden";
+  return ov;
+}
+function closeOverlay() {
+  $("#overlayRoot").innerHTML = "";
+  document.body.style.overflow = "";
+}
+function openModal(html) {
+  $("#modalRoot").innerHTML = '<div class="modal-back"><div class="modal">' + html + "</div></div>";
+  $(".modal-back").addEventListener("click", function (ev) {
+    if (ev.target.classList.contains("modal-back")) closeModal();
+  });
+  return $(".modal");
+}
+function closeModal() { $("#modalRoot").innerHTML = ""; }
+function backBtnHTML() {
+  return '<button class="icon-btn" data-close-overlay aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>';
+}
+
+/* ---------------- Ficha da grua ---------------- */
+var openGruaGt = null;
+function openGruaDetail(gt) {
+  openGruaGt = gt;
+  renderGruaDetail();
+}
+function renderGruaDetail() {
+  var g = gruaByGt(openGruaGt);
+  if (!g) { closeOverlay(); return; }
+  var gt = gtOf(g);
+  var pends = pendenciasDaGrua(gt);
+  var crit = pends.filter(function (p) { return norm(p.criticidade) === "critica"; }).length;
+  var html = '<div class="ov-head">' + backBtnHTML() + "<h2>" + esc(gt) + "</h2>" + statusBadge(statusDaGrua(g)) + "</div>";
+  if (isVisitante()) html += '<div style="margin-bottom:11px"><span class="badge leitura">Somente leitura</span></div>';
+  if (isAdmin()) html += '<div class="actions-row"><button class="btn small ghost" data-act="edit-grua">Editar grua</button></div>';
+
+  html += '<div class="panel"><h3>Dados da grua</h3><dl class="kv">';
+  html += "<dt>Grua</dt><dd>" + esc(gt) + "</dd>";
+  if (modeloOf(g)) html += "<dt>Modelo</dt><dd>" + esc(modeloOf(g)) + "</dd>";
+  if (obraOf(g)) html += "<dt>Obra/Local</dt><dd>" + esc(obraOf(g)) + "</dd>";
+  if (respOf(g)) html += "<dt>Responsável</dt><dd>" + esc(respOf(g)) + "</dd>";
+  html += "<dt>Status</dt><dd>" + esc(statusDaGrua(g)) + "</dd>";
+  var sit = situacaoDaGrua(g);
+  html += "<dt>Situação</dt><dd>" + esc(sit.label + (sit.tipo === "mobilizacao" && sit.destino ? " — destino: " + sit.destino : "")) + "</dd>";
+  if (obsOf(g)) html += "<dt>Observação</dt><dd>" + esc(obsOf(g)) + "</dd>";
+  html += "<dt>Pendências abertas</dt><dd>" + pends.length + (crit ? " (" + crit + " críticas)" : "") + "</dd>";
+  html += "</dl></div>";
+
+  html += '<div class="panel"><h3>Pendências abertas (' + pends.length + ")</h3>";
+  if (!pends.length) html += '<p style="color:var(--ink-3);font-size:14.5px">Nenhuma pendência aberta nesta grua.</p>';
+  html += pends.map(function (p) {
+    var h = '<div class="pend-row"><div class="p">' + esc(p.item || "Pendência") + "</div>";
+    h += '<div class="det">';
+    if (p.sistema) h += "<span>Sistema: " + esc(p.sistema) + "</span>";
+    h += critBadge(p.criticidade);
+    if (p.status) h += '<span class="badge pend-status">' + esc(p.status) + "</span>";
+    h += impedeBadge(pendImpede(p));
+    h += "</div>";
+    var obs = get(p, ["observacao", "observação"]);
+    if (obs) h += '<div class="det">' + esc(obs) + "</div>";
+    if (isAdmin()) {
+      h += '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button class="btn ok small" data-resolver="' + esc(p.id) + '">Resolver</button>' +
+        '<button class="btn ghost small" data-edit-pend="' + esc(p.id) + '">Editar</button></div>';
+    }
+    h += "</div>";
+    return h;
+  }).join("");
+  html += "</div>";
+
+  var ov = openOverlay(html);
+  ov.querySelector("[data-close-overlay]").addEventListener("click", function () { openGruaGt = null; closeOverlay(); });
+  var editBtn = ov.querySelector('[data-act="edit-grua"]');
+  if (editBtn) editBtn.addEventListener("click", function () { openGruaForm(g); });
+  bindPendActions(ov);
+}
+function bindPendActions(root) {
+  root.querySelectorAll("[data-resolver]").forEach(function (el) {
+    el.addEventListener("click", function () { resolverPendencia(el.getAttribute("data-resolver")); });
+  });
+  root.querySelectorAll("[data-edit-pend]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var p = pendById(el.getAttribute("data-edit-pend"));
+      if (p) openPendForm(p);
+    });
+  });
+}
+function resolverPendencia(id) {
+  if (!isAdmin()) { toast("Somente o admin pode resolver pendências.", true); return; }
+  var p = pendById(id);
+  api("resolverPendencia", { id: id, quem: creds.nome }).then(function (res) {
+    if (!res.ok) throw new Error(res.error || "Erro ao resolver.");
+    toast("Pendência resolvida" + (p && p.item ? ": " + p.item : "") + ".");
+    return loadAll(false);
+  }).then(function () {
+    if (openGruaGt) renderGruaDetail();
+  }).catch(function (e) { toast(e.message, true); });
+}
+
+/* ---------------- Formulário da grua (admin) ---------------- */
+function openGruaForm(g) {
+  var gt = gtOf(g);
+  var md = openModal("<h2>Editar " + esc(gt) + "</h2>" +
+    '<div class="field"><label for="gfModelo">Modelo</label><input id="gfModelo" type="text" value="' + esc(modeloOf(g)) + '"></div>' +
+    '<div class="field"><label for="gfObra">Obra/Local</label><input id="gfObra" type="text" value="' + esc(obraOf(g)) + '"></div>' +
+    '<div class="field"><label for="gfResp">Responsável</label><input id="gfResp" type="text" value="' + esc(respOf(g)) + '"></div>' +
+    '<div class="field"><label for="gfObs">Observação</label><textarea id="gfObs">' + esc(obsOf(g)) + "</textarea>" +
+    '<p style="font-size:13.5px;color:var(--ink-3);margin-top:5px">A situação sai daqui: “Em Operação” vira Em Operação; começando com “Mob” (ex.: Mob Constran) vira Em Mobilização com destino; qualquer outra coisa fica Disponível no pátio.</p></div>' +
+    '<div class="foot"><button class="btn ghost" id="gfCancel">Cancelar</button><button class="btn primary" id="gfSave">Salvar</button></div>');
+  $("#gfCancel", md).addEventListener("click", closeModal);
+  $("#gfSave", md).addEventListener("click", function () {
+    var btn = $("#gfSave", md);
+    var fields = {
+      modelo: $("#gfModelo", md).value.trim(),
+      obra_local: $("#gfObra", md).value.trim(),
+      responsavel: $("#gfResp", md).value.trim(),
+      observacao: $("#gfObs", md).value.trim()
+    };
+    btn.disabled = true; btn.textContent = "Salvando…";
+    api("updateGrua", { id: g.id, gt: gt, fields: fields }).then(function (res) {
+      if (!res.ok) throw new Error(res.error || "Erro ao salvar.");
+      closeModal();
+      toast("Grua atualizada.");
+      return loadAll(false);
+    }).then(function () {
+      if (openGruaGt) renderGruaDetail();
+    }).catch(function (e) {
+      toast(e.message, true);
+      btn.disabled = false; btn.textContent = "Salvar";
+    });
+  });
+}
+
+/* ---------------- Formulário de pendência (admin) ---------------- */
+function chipsHTML(name, options, current) {
+  return '<div class="chips" data-chips="' + name + '">' + options.map(function (o) {
+    return '<button type="button" class="chip' + (o === current ? " on" : "") + '" data-chip="' + esc(o) + '">' + esc(o) + "</button>";
+  }).join("") + "</div>";
+}
+function wireChips(md, name) {
+  var box = md.querySelector('[data-chips="' + name + '"]');
+  if (!box) return;
+  box.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-chip]");
+    if (!b) return;
+    box.querySelectorAll(".chip").forEach(function (ch) { ch.classList.toggle("on", ch === b); });
+  });
+}
+function chipValue(md, name) {
+  var on = md.querySelector('[data-chips="' + name + '"] .chip.on');
+  return on ? on.getAttribute("data-chip") : "";
+}
+function openPendForm(p) {
+  var editando = !!p;
+  var critAtual = editando && p.criticidade ? p.criticidade : "Crítica";
+  var statusAtual = editando && p.status ? p.status : "Faltando";
+  var impedeAtual = editando && isSim(pendImpede(p)) ? "Sim" : "Não";
+  var md = openModal("<h2>" + (editando ? "Editar pendência" : "Nova pendência") + "</h2>" +
+    '<div class="field"><label for="pfGrua">Grua</label><input id="pfGrua" type="text" list="gruasList" placeholder="Ex.: GT-33" value="' + esc(editando ? pendGrua(p) : (openGruaGt || "")) + '">' + gruasDatalistHTML() + "</div>" +
+    '<div class="field"><label for="pfItem">Item / Peça</label><input id="pfItem" type="text" placeholder="O que está pendente" value="' + esc(editando ? (p.item || "") : "") + '"></div>' +
+    '<div class="field"><label for="pfSistema">Sistema</label><input id="pfSistema" type="text" list="sistemasList" placeholder="Ex.: Elevação" value="' + esc(editando ? (p.sistema || "") : "") + '">' +
+    '<datalist id="sistemasList">' + SISTEMAS.map(function (s) { return '<option value="' + esc(s) + '">'; }).join("") + "</datalist></div>" +
+    '<div class="field"><label>Criticidade</label>' + chipsHTML("crit", CRITICIDADES, critAtual) + "</div>" +
+    '<div class="field"><label>Status</label>' + chipsHTML("status", PEND_STATUS, statusAtual) + "</div>" +
+    '<div class="field"><label>Impede operação?</label>' + chipsHTML("impede", ["Sim", "Não"], impedeAtual) + "</div>" +
+    '<div class="field"><label for="pfObs">Observação</label><textarea id="pfObs">' + esc(editando ? get(p, ["observacao", "observação"]) : "") + "</textarea></div>" +
+    '<div class="foot"><button class="btn ghost" id="pfCancel">Cancelar</button><button class="btn primary" id="pfSave">' + (editando ? "Salvar" : "Criar pendência") + "</button></div>");
+  wireChips(md, "crit"); wireChips(md, "status"); wireChips(md, "impede");
+  $("#pfCancel", md).addEventListener("click", closeModal);
+  $("#pfSave", md).addEventListener("click", function () {
+    var grua = $("#pfGrua", md).value.trim();
+    var item = $("#pfItem", md).value.trim();
+    if (!grua) { toast("Informe a grua.", true); return; }
+    if (!item) { toast("Informe o item da pendência.", true); return; }
+    var fields = {
+      grua: grua,
+      item: item,
+      sistema: $("#pfSistema", md).value.trim(),
+      criticidade: chipValue(md, "crit"),
+      status: chipValue(md, "status"),
+      impede_operacao: chipValue(md, "impede"),
+      observacao: $("#pfObs", md).value.trim()
+    };
+    var btn = $("#pfSave", md);
+    btn.disabled = true; btn.textContent = "Salvando…";
+    var call = editando
+      ? api("updatePendencia", { id: p.id, fields: fields })
+      : api("addPendencia", Object.assign({ id: uid() }, fields));
+    call.then(function (res) {
+      if (!res.ok) throw new Error(res.error || "Erro ao salvar.");
+      closeModal();
+      toast(editando ? "Pendência atualizada." : "Pendência criada.");
+      return loadAll(false);
+    }).then(function () {
+      if (openGruaGt) renderGruaDetail();
+    }).catch(function (e) {
+      toast(e.message, true);
+      btn.disabled = false; btn.textContent = editando ? "Salvar" : "Criar pendência";
+    });
+  });
+}
+
+/* ---------------- Formulário de movimentação (admin) ---------------- */
+function openMovForm(m) {
+  var editando = !!m;
+  var impedeAtual = editando && isSim(movImpede(m)) ? "Sim" : "Não";
+  var dataAtual = editando && m.data ? toDateInput(parseDT(m.data)) : toDateInput(new Date());
+  var notice = editando ? "" :
+    '<div class="notice"><b>Automação:</b> ao registrar, o sistema cria uma pendência na grua de <b>origem</b> (a peça saiu dela) e dá baixa na pendência igual da grua de <b>destino</b>, se existir. O status das duas gruas é recalculado na hora.</div>';
+  var md = openModal("<h2>" + (editando ? "Editar movimentação" : "Nova movimentação") + "</h2>" + notice +
+    '<div class="row2">' +
+    '<div class="field"><label for="mfData">Data</label><input id="mfData" type="date" value="' + esc(dataAtual) + '"></div>' +
+    '<div class="field"><label for="mfQtd">Quantidade</label><input id="mfQtd" type="number" min="0" step="any" value="' + esc(editando ? get(m, ["quantidade"]) : "1") + '"></div>' +
+    "</div>" +
+    '<div class="field"><label for="mfPeca">Peça</label><input id="mfPeca" type="text" placeholder="Nome da peça" value="' + esc(editando ? get(m, ["peça", "peca"]) : "") + '"></div>' +
+    '<div class="field"><label for="mfSistema">Sistema</label><input id="mfSistema" type="text" list="sistemasList" placeholder="Ex.: Elevação" value="' + esc(editando ? (m.sistema || "") : "") + '">' +
+    '<datalist id="sistemasList">' + SISTEMAS.map(function (s) { return '<option value="' + esc(s) + '">'; }).join("") + "</datalist></div>" +
+    '<div class="row2">' +
+    '<div class="field"><label for="mfOrigem">Retirada da grua (origem)</label><input id="mfOrigem" type="text" list="gruasList" placeholder="Ex.: GT-35 ou Estoque" value="' + esc(editando ? movOrigem(m) : "") + '"></div>' +
+    '<div class="field"><label for="mfDestino">Destino</label><input id="mfDestino" type="text" list="gruasList" placeholder="Ex.: GT-13 ou Estoque" value="' + esc(editando ? movDestino(m) : "") + '"></div>' +
+    "</div>" + gruasDatalistHTML() +
+    '<div class="field"><label for="mfResp">Responsável</label><input id="mfResp" type="text" value="' + esc(editando ? (m.responsavel || m["responsável"] || "") : "") + '"></div>' +
+    '<div class="field"><label for="mfMotivo">Motivo</label><input id="mfMotivo" type="text" value="' + esc(editando ? (m.motivo || "") : "") + '"></div>' +
+    '<div class="field"><label>Impede operação na grua de origem?</label>' + chipsHTML("impede", ["Sim", "Não"], impedeAtual) + "</div>" +
+    '<div class="field"><label for="mfObs">Observação</label><textarea id="mfObs">' + esc(editando ? get(m, ["observacao", "observação"]) : "") + "</textarea></div>" +
+    '<div class="foot"><button class="btn ghost" id="mfCancel">Cancelar</button><button class="btn primary" id="mfSave">' + (editando ? "Salvar" : "Registrar") + "</button></div>");
+  wireChips(md, "impede");
+  $("#mfCancel", md).addEventListener("click", closeModal);
+  $("#mfSave", md).addEventListener("click", function () {
+    var peca = $("#mfPeca", md).value.trim();
+    if (!peca) { toast("Informe a peça.", true); return; }
+    var fields = {
+      data: fromInput($("#mfData", md).value) || todayStr(),
+      "peça": peca,
+      sistema: $("#mfSistema", md).value.trim(),
+      retirado_de: $("#mfOrigem", md).value.trim(),
+      destino: $("#mfDestino", md).value.trim(),
+      quantidade: $("#mfQtd", md).value.trim(),
+      responsavel: $("#mfResp", md).value.trim(),
+      motivo: $("#mfMotivo", md).value.trim(),
+      impede_operacao: chipValue(md, "impede"),
+      observacao: $("#mfObs", md).value.trim()
+    };
+    var btn = $("#mfSave", md);
+    btn.disabled = true; btn.textContent = "Salvando…";
+    var call = editando
+      ? api("updateMovimentacao", { id: m.id, fields: fields })
+      : api("addMovimentacao", Object.assign({ id: uid() }, fields));
+    call.then(function (res) {
+      if (!res.ok) throw new Error(res.error || "Erro ao salvar.");
+      closeModal();
+      if (!editando && (res.pendenciaCriada || res.pendenciaBaixada)) {
+        var partes = [];
+        if (res.pendenciaCriada) partes.push("pendência criada na origem");
+        if (res.pendenciaBaixada) partes.push("pendência baixada no destino");
+        toast("Movimentação registrada — " + partes.join(" e ") + ".");
+      } else {
+        toast(editando ? "Movimentação atualizada." : "Movimentação registrada.");
+      }
+      return loadAll(false);
+    }).catch(function (e) {
+      toast(e.message, true);
+      btn.disabled = false; btn.textContent = editando ? "Salvar" : "Registrar";
+    });
+  });
+}
+function confirmDeleteMov(m) {
+  var md = openModal("<h2>Excluir movimentação?</h2>" +
+    '<p style="color:var(--ink-2);margin-bottom:6px">“' + esc(get(m, ["peça", "peca"]) || "Peça") + "” (" + esc(movOrigem(m)) + " → " + esc(movDestino(m)) + ') sai da base compartilhada. Excluir não desfaz a pendência criada nem a baixa dada pela automação.</p>' +
+    '<div class="foot"><button class="btn ghost" id="delMovCancel">Cancelar</button><button class="btn danger" id="delMovOk" style="background:var(--danger);color:#fff">Excluir</button></div>');
+  $("#delMovCancel", md).addEventListener("click", closeModal);
+  $("#delMovOk", md).addEventListener("click", function () {
+    var btn = $("#delMovOk", md);
+    btn.disabled = true; btn.textContent = "Excluindo…";
+    api("deleteMovimentacao", { id: m.id }).then(function (res) {
+      if (!res.ok) throw new Error(res.error || "Erro ao excluir.");
+      closeModal();
+      toast("Movimentação excluída.");
+      return loadAll(false);
+    }).catch(function (e) {
+      toast(e.message, true);
+      btn.disabled = false; btn.textContent = "Excluir";
+    });
+  });
+}
+
+/* ---------------- Boot ---------------- */
+if (creds && creds.nome) {
+  enterApp();
+} else {
+  showLogin();
+}
+</script>
+</body>
+</html>
