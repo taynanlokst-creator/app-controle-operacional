@@ -134,6 +134,16 @@
     width:100%;padding:10px 12px 10px 38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-height:46px;
   }
   .toolbar .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:19px;height:19px;stroke:var(--ink-3)}
+  .toolbar select.grua-select{
+    flex:0 1 150px;min-width:118px;max-width:180px;padding:10px 10px;border:1px solid var(--line);
+    border-radius:8px;background:var(--surface);min-height:46px;font-weight:600;
+  }
+  @media (max-width:520px){
+    .toolbar{flex-wrap:wrap}
+    .toolbar .search{flex:1 1 100%}
+    .toolbar select.grua-select{flex:1 1 auto;max-width:none}
+    .toolbar .fab-add{flex:0 0 auto}
+  }
   .fab-add{min-height:46px;white-space:nowrap}
 
   /* ---------- Resumo (aba Gruas) ---------- */
@@ -327,6 +337,7 @@ var DB = { gruas: [], pendencias: [], pendenciasResolvidas: [], movimentacoes: [
 var currentTab = "gruas";
 var searchTerm = "";
 var gruaFilter = ""; /* "", "Operacional", "Restrição", "Inoperante", "operacao", "mobilizacao" */
+var pendGruaFilter = ""; /* filtro rápido de pendências por grua: "" = Todas */
 
 /* ---------------- helpers ---------------- */
 function $(sel, root) { return (root || document).querySelector(sel); }
@@ -394,8 +405,8 @@ function respOf(g) { return String(get(g, ["responsavel", "responsável"]) || ""
 function obsOf(g) { return String(get(g, ["observacao", "observação", "obs"]) || ""); }
 function pendGrua(p) { return String(get(p, ["grua", "gt"]) || ""); }
 function pendImpede(p) { return String(get(p, ["impede_operacao", "impedeOperacao", "impede_operação"]) || ""); }
-function movOrigem(m) { return String(get(m, ["retirado_de", "retirada_de", "retiradaDe", "origem"]) || ""); }
-function movDestino(m) { return String(get(m, ["destino", "instalado_em"]) || ""); }
+function movOrigem(m) { return String(get(m, ["grua_origem", "retirado_de", "retirada_de", "retiradaDe", "origem"]) || ""); }
+function movDestino(m) { return String(get(m, ["grua_destino", "destino", "instalado_em"]) || ""); }
 function movImpede(m) { return String(get(m, ["impede_operacao", "impedeOperacao", "impede_operação"]) || ""); }
 
 /* Status da grua: recalculado das pendências abertas, igual ao painel.
@@ -695,10 +706,25 @@ function pendCard(p, resolvida) {
     h += '<div class="card-actions">' +
       '<button class="btn ok small" data-resolver="' + esc(p.id) + '">Resolver</button>' +
       '<button class="btn ghost small" data-edit-pend="' + esc(p.id) + '">Editar</button>' +
+      '<button class="btn danger small" data-del-pend="' + esc(p.id) + '">Excluir</button>' +
       "</div>";
   }
   h += "</div>";
   return h;
+}
+function toolbarPendenciasHTML(resolvidas) {
+  var gruas = DB.gruas.slice();
+  gruas.sort(function (a, b) { return gtOf(a).localeCompare(gtOf(b), "pt-BR", { numeric: true }); });
+  var opts = '<option value="">Grua: Todas</option>' + gruas.map(function (g) {
+    var gt = gtOf(g);
+    return '<option value="' + esc(gt) + '"' + (norm(pendGruaFilter) === norm(gt) ? " selected" : "") + '>Grua: ' + esc(gt) + "</option>";
+  }).join("");
+  return '<div class="toolbar"><div class="search">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>' +
+    '<input type="search" id="searchInput" placeholder="Buscar por grua, item ou sistema…" value="' + esc(searchTerm) + '">' +
+    "</div>" +
+    '<select id="pendGruaFilter" class="grua-select" aria-label="Filtrar por grua">' + opts + "</select>" +
+    (!resolvidas && isAdmin() ? '<button class="btn primary fab-add" data-action="nova-pendencia">+ Nova</button>' : "") + "</div>";
 }
 function viewPendencias(resolvidas) {
   var src = resolvidas ? DB.pendenciasResolvidas : DB.pendencias;
@@ -709,17 +735,19 @@ function viewPendencias(resolvidas) {
     var ordem = { "Crítica": 0, "Média": 1, "Baixa": 2 };
     return (ordem[a.criticidade] != null ? ordem[a.criticidade] : 3) - (ordem[b.criticidade] != null ? ordem[b.criticidade] : 3);
   });
+  if (pendGruaFilter) {
+    var gf = norm(pendGruaFilter);
+    list = list.filter(function (p) { return norm(pendGrua(p)) === gf; });
+  }
   if (searchTerm) {
     var t = norm(searchTerm);
     list = list.filter(function (p) {
       return norm(pendGrua(p) + " " + (p.item || "") + " " + (p.sistema || "")).indexOf(t) >= 0;
     });
   }
-  var html = resolvidas
-    ? toolbarHTML("Buscar por grua, item ou sistema…", "", "")
-    : toolbarHTML("Buscar por grua, item ou sistema…", "+ Nova", "nova-pendencia");
+  var html = toolbarPendenciasHTML(resolvidas);
   if (!list.length) {
-    html += '<div class="empty">' + (searchTerm ? "Nada encontrado para essa busca." : (resolvidas ? "Nenhuma pendência resolvida ainda." : "Nenhuma pendência aberta. Toque em + Nova para criar.")) + "</div>";
+    html += '<div class="empty">' + ((searchTerm || pendGruaFilter) ? "Nada encontrado para essa busca." : (resolvidas ? "Nenhuma pendência resolvida ainda." : "Nenhuma pendência aberta. Toque em + Nova para criar.")) + "</div>";
     return html;
   }
   html += list.map(function (p) { return pendCard(p, resolvidas); }).join("");
@@ -868,6 +896,13 @@ function bindListEvents() {
       if (nsi) { nsi.focus(); try { nsi.setSelectionRange(pos, pos); } catch (e) {} }
     });
   }
+  var gf = $("#pendGruaFilter");
+  if (gf) {
+    gf.addEventListener("change", function () {
+      pendGruaFilter = gf.value;
+      render();
+    });
+  }
   var c = $("#tabContent");
   c.querySelectorAll("[data-sum-filter]").forEach(function (el) {
     el.addEventListener("click", function () {
@@ -886,6 +921,12 @@ function bindListEvents() {
     el.addEventListener("click", function () {
       var p = pendById(el.getAttribute("data-edit-pend"));
       if (p) openPendForm(p);
+    });
+  });
+  c.querySelectorAll("[data-del-pend]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var p = pendById(el.getAttribute("data-del-pend"));
+      if (p) confirmDeletePend(p);
     });
   });
   c.querySelectorAll("[data-edit-mov]").forEach(function (el) {
@@ -976,7 +1017,8 @@ function renderGruaDetail() {
     if (isAdmin()) {
       h += '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">' +
         '<button class="btn ok small" data-resolver="' + esc(p.id) + '">Resolver</button>' +
-        '<button class="btn ghost small" data-edit-pend="' + esc(p.id) + '">Editar</button></div>';
+        '<button class="btn ghost small" data-edit-pend="' + esc(p.id) + '">Editar</button>' +
+        '<button class="btn danger small" data-del-pend="' + esc(p.id) + '">Excluir</button></div>';
     }
     h += "</div>";
     return h;
@@ -1040,6 +1082,37 @@ function bindPendActions(root) {
     el.addEventListener("click", function () {
       var p = pendById(el.getAttribute("data-edit-pend"));
       if (p) openPendForm(p);
+    });
+  });
+  root.querySelectorAll("[data-del-pend]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var p = pendById(el.getAttribute("data-del-pend"));
+      if (p) confirmDeletePend(p);
+    });
+  });
+}
+function confirmDeletePend(p) {
+  if (!isAdmin()) { toast("Somente o admin pode excluir pendências.", true); return; }
+  var item = p.item || "Pendência";
+  var grua = pendGrua(p) || "";
+  var texto = grua ? ("Excluir a pendência " + item + " da " + grua + "?") : ("Excluir a pendência " + item + "?");
+  var md = openModal("<h2>Excluir pendência?</h2>" +
+    '<p style="color:var(--ink-2);margin-bottom:6px">' + esc(texto) + ' Ela sai da base compartilhada.</p>' +
+    '<div class="foot"><button class="btn ghost" id="delPendCancel">Cancelar</button><button class="btn danger" id="delPendOk" style="background:var(--danger);color:#fff">Excluir</button></div>');
+  $("#delPendCancel", md).addEventListener("click", closeModal);
+  $("#delPendOk", md).addEventListener("click", function () {
+    var btn = $("#delPendOk", md);
+    btn.disabled = true; btn.textContent = "Excluindo…";
+    api("deletePendencia", { id: p.id }).then(function (res) {
+      if (!res.ok) throw new Error(res.error || "Erro ao excluir.");
+      closeModal();
+      toast("Pendência excluída.");
+      return loadAll(false);
+    }).then(function () {
+      if (openGruaGt) renderGruaDetail();
+    }).catch(function (e) {
+      toast(e.message, true);
+      btn.disabled = false; btn.textContent = "Excluir";
     });
   });
 }
@@ -1191,8 +1264,8 @@ function openMovForm(m) {
       data: fromInput($("#mfData", md).value) || todayStr(),
       "peça": peca,
       sistema: $("#mfSistema", md).value.trim(),
-      retirado_de: $("#mfOrigem", md).value.trim(),
-      destino: $("#mfDestino", md).value.trim(),
+      grua_origem: $("#mfOrigem", md).value.trim(),
+      grua_destino: $("#mfDestino", md).value.trim(),
       quantidade: $("#mfQtd", md).value.trim(),
       responsavel: $("#mfResp", md).value.trim(),
       motivo: $("#mfMotivo", md).value.trim(),
