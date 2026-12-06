@@ -338,6 +338,7 @@ var currentTab = "gruas";
 var searchTerm = "";
 var gruaFilter = ""; /* "", "Operacional", "Restrição", "Inoperante", "operacao", "mobilizacao" */
 var pendGruaFilter = ""; /* filtro rápido de pendências por grua: "" = Todas */
+var retrofitGruaFilter = ""; /* filtro da aba Retrofit e Compatibilidade por grua: "" = Todas */
 
 /* ---------------- helpers ---------------- */
 function $(sel, root) { return (root || document).querySelector(sel); }
@@ -808,27 +809,82 @@ function simNaoBadge(v) {
   if (v === "" || v == null) return '<span style="color:var(--ink-3)">—</span>';
   return isSim(v) ? '<span class="badge simnao-sim">Sim</span>' : '<span class="badge simnao-nao">Não</span>';
 }
+/* Valor da base → rótulo dos chips do formulário de retrofit: SIM / NÃO / N-A */
+function simNaoValor(v) {
+  var n = norm(v);
+  if (n === "sim") return "SIM";
+  if (n === "nao") return "NÃO";
+  return "N-A";
+}
+function retrofitDaGrua(gt) {
+  var alvo = norm(gt);
+  for (var i = 0; i < DB.retrofit.length; i++) {
+    if (norm(get(DB.retrofit[i], ["grua", "gt"])) === alvo) return DB.retrofit[i];
+  }
+  return null;
+}
+function compatInversoresDaGrua(gt) {
+  var alvo = norm(gt);
+  return DB.compatInversores.filter(function (c) { return norm(get(c, ["grua", "gt"])) === alvo; });
+}
+function compatModulosDaGrua(gt) {
+  var alvo = norm(gt);
+  return DB.compatModulos.filter(function (c) {
+    if (norm(get(c, ["grua", "gt"])) === alvo) return true;
+    return norm(get(c, ["disponivel_gruas", "disponivelGruas"])).indexOf(alvo) >= 0;
+  });
+}
+function toolbarRetrofitHTML() {
+  var gruas = DB.gruas.slice();
+  gruas.sort(function (a, b) { return gtOf(a).localeCompare(gtOf(b), "pt-BR", { numeric: true }); });
+  var opts = '<option value="">Grua: Todas</option>' + gruas.map(function (g) {
+    var gt = gtOf(g);
+    return '<option value="' + esc(gt) + '"' + (norm(retrofitGruaFilter) === norm(gt) ? " selected" : "") + '>Grua: ' + esc(gt) + "</option>";
+  }).join("");
+  return '<div class="toolbar"><div class="search">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>' +
+    '<input type="search" id="searchInput" placeholder="Buscar por grua, série, inversor ou módulo…" value="' + esc(searchTerm) + '">' +
+    "</div>" +
+    '<select id="retrofitGruaFilter" class="grua-select" aria-label="Filtrar por grua">' + opts + "</select></div>";
+}
 function viewRetrofit() {
-  var html = "";
+  var gf = norm(retrofitGruaFilter);
+  var t = norm(searchTerm);
+  function gruaOk(row) { return !gf || norm(get(row, ["grua", "gt"])) === gf; }
+  function modGruaOk(row) {
+    if (!gf) return true;
+    if (norm(get(row, ["grua", "gt"])) === gf) return true;
+    return norm(get(row, ["disponivel_gruas", "disponivelGruas"])).indexOf(gf) >= 0;
+  }
+  function buscaOk(texto) { return !t || norm(texto).indexOf(t) >= 0; }
+  var html = toolbarRetrofitHTML();
   /* Retrofit por grua */
   html += '<div class="panel"><h3>Retrofit por grua</h3>';
+  var rets = DB.retrofit.slice().sort(function (a, b) {
+    return String(get(a, ["grua", "gt"])).localeCompare(String(get(b, ["grua", "gt"])), "pt-BR", { numeric: true });
+  }).filter(function (r) {
+    return gruaOk(r) && buscaOk(get(r, ["grua", "gt"]) + " " + get(r, ["serie_s1", "serieS1"]) + " " + get(r, ["serie_s2", "serieS2"]) + " " + get(r, ["serie_poltrona", "seriePoltrona"]));
+  });
   if (!DB.retrofit.length) {
     html += '<p style="color:var(--ink-3);font-size:14.5px">Sem dados de retrofit na base.</p>';
+  } else if (!rets.length) {
+    html += '<p style="color:var(--ink-3);font-size:14.5px">Nada encontrado para essa grua/busca.</p>';
   } else {
-    var rets = DB.retrofit.slice().sort(function (a, b) {
-      return String(get(a, ["grua", "gt"])).localeCompare(String(get(b, ["grua", "gt"])), "pt-BR", { numeric: true });
-    });
     html += rets.map(function (r) {
+      var gruaVal = get(r, ["grua", "gt"]);
       var series = [];
       var s1 = get(r, ["serie_s1", "serieS1"]), s2 = get(r, ["serie_s2", "serieS2"]), sp = get(r, ["serie_poltrona", "seriePoltrona"]);
       if (s1) series.push("Série S1: " + esc(s1));
       if (s2) series.push("Série S2: " + esc(s2));
       if (sp) series.push("Série poltrona: " + esc(sp));
-      var h = '<div class="pend-row"><div class="p">' + esc(get(r, ["grua", "gt"]) || "Grua") + "</div>";
+      var h = '<div class="pend-row"><div class="p">' + esc(gruaVal || "Grua") + "</div>";
       h += '<div class="det"><span>Painel S1: ' + simNaoBadge(get(r, ["painel_s1", "painelS1"])) + "</span>" +
         '<span>S2 elevação: ' + simNaoBadge(get(r, ["painel_s2", "painelS2"])) + "</span>" +
         '<span>Módulo de poltrona: ' + simNaoBadge(get(r, ["modulo_poltrona", "moduloPoltrona"])) + "</span></div>";
       if (series.length) h += '<div class="det">' + series.join(" · ") + "</div>";
+      if (isAdmin()) {
+        h += '<div style="margin-top:8px"><button class="btn ghost small" data-edit-retrofit="' + esc(gruaVal) + '">Editar</button></div>';
+      }
       h += "</div>";
       return h;
     }).join("");
@@ -836,10 +892,15 @@ function viewRetrofit() {
   html += "</div>";
   /* Compatibilidade de inversores */
   html += '<div class="panel"><h3>Compatibilidade de inversores</h3>';
+  var invs = DB.compatInversores.filter(function (c) {
+    return gruaOk(c) && buscaOk(get(c, ["grua", "gt"]) + " " + (c.sistema || "") + " " + get(c, ["modelo_inversor", "modeloInversor", "modelo"]) + " " + get(c, ["codigo_liebherr", "codigoLiebherr"]) + " " + (c.status || ""));
+  });
   if (!DB.compatInversores.length) {
     html += '<p style="color:var(--ink-3);font-size:14.5px">Sem dados de compatibilidade de inversores na base.</p>';
+  } else if (!invs.length) {
+    html += '<p style="color:var(--ink-3);font-size:14.5px">Nada encontrado para essa grua/busca.</p>';
   } else {
-    html += DB.compatInversores.map(function (c) {
+    html += invs.map(function (c) {
       var det = [];
       if (c.sistema) det.push("Sistema: " + esc(c.sistema));
       var mod = get(c, ["modelo_inversor", "modeloInversor", "modelo"]);
@@ -858,10 +919,15 @@ function viewRetrofit() {
   html += "</div>";
   /* Compatibilidade de módulos AC31 */
   html += '<div class="panel"><h3>Compatibilidade de módulos AC31</h3>';
+  var mods = DB.compatModulos.filter(function (c) {
+    return modGruaOk(c) && buscaOk(get(c, ["modulo", "módulo"]) + " " + get(c, ["grua", "gt"]) + " " + get(c, ["indice", "índice"]) + " " + (c.status || ""));
+  });
   if (!DB.compatModulos.length) {
     html += '<p style="color:var(--ink-3);font-size:14.5px">Sem dados de compatibilidade de módulos na base.</p>';
+  } else if (!mods.length) {
+    html += '<p style="color:var(--ink-3);font-size:14.5px">Nada encontrado para essa grua/busca.</p>';
   } else {
-    html += DB.compatModulos.map(function (c) {
+    html += mods.map(function (c) {
       var det = [];
       var gr = get(c, ["grua", "gt"]);
       if (gr) det.push("Grua: " + esc(gr));
@@ -884,6 +950,44 @@ function viewRetrofit() {
   return html;
 }
 
+/* ---------------- Formulário de retrofit (admin) ---------------- */
+function openRetrofitForm(r) {
+  if (!isAdmin()) { toast("Somente o admin pode editar o retrofit.", true); return; }
+  var gt = get(r, ["grua", "gt"]);
+  var opcoes = ["SIM", "NÃO", "N-A"];
+  var md = openModal("<h2>Retrofit — " + esc(gt) + "</h2>" +
+    '<div class="field"><label>Painel S1</label>' + chipsHTML("rfS1", opcoes, simNaoValor(get(r, ["painel_s1", "painelS1"]))) + "</div>" +
+    '<div class="field"><label>Painel S2 Elevação</label>' + chipsHTML("rfS2", opcoes, simNaoValor(get(r, ["painel_s2", "painelS2"]))) + "</div>" +
+    '<div class="field"><label>Módulo poltrona</label>' + chipsHTML("rfPol", opcoes, simNaoValor(get(r, ["modulo_poltrona", "moduloPoltrona"]))) + "</div>" +
+    '<div class="field"><label for="rfSerieS1">Nº de série S1</label><input id="rfSerieS1" type="text" value="' + esc(get(r, ["serie_s1", "serieS1"])) + '"></div>' +
+    '<div class="field"><label for="rfSerieS2">Nº de série S2</label><input id="rfSerieS2" type="text" value="' + esc(get(r, ["serie_s2", "serieS2"])) + '"></div>' +
+    '<div class="field"><label for="rfSeriePol">Nº de série poltrona</label><input id="rfSeriePol" type="text" value="' + esc(get(r, ["serie_poltrona", "seriePoltrona"])) + '"></div>' +
+    '<div class="foot"><button class="btn ghost" id="rfCancel">Cancelar</button><button class="btn primary" id="rfSave">Salvar</button></div>');
+  wireChips(md, "rfS1"); wireChips(md, "rfS2"); wireChips(md, "rfPol");
+  $("#rfCancel", md).addEventListener("click", closeModal);
+  $("#rfSave", md).addEventListener("click", function () {
+    var fields = {
+      painel_s1: chipValue(md, "rfS1"),
+      painel_s2: chipValue(md, "rfS2"),
+      modulo_poltrona: chipValue(md, "rfPol"),
+      serie_s1: $("#rfSerieS1", md).value.trim(),
+      serie_s2: $("#rfSerieS2", md).value.trim(),
+      serie_poltrona: $("#rfSeriePol", md).value.trim()
+    };
+    var btn = $("#rfSave", md);
+    btn.disabled = true; btn.textContent = "Salvando…";
+    api("updateRetrofit", { grua: gt, fields: fields }).then(function (res) {
+      if (!res.ok) throw new Error(res.error || "Erro ao salvar.");
+      closeModal();
+      toast("Retrofit da " + gt + " atualizado.");
+      return loadAll(false);
+    }).catch(function (e) {
+      toast(e.message, true);
+      btn.disabled = false; btn.textContent = "Salvar";
+    });
+  });
+}
+
 /* ---------------- Lista: eventos ---------------- */
 function bindListEvents() {
   var si = $("#searchInput");
@@ -900,6 +1004,13 @@ function bindListEvents() {
   if (gf) {
     gf.addEventListener("change", function () {
       pendGruaFilter = gf.value;
+      render();
+    });
+  }
+  var rf = $("#retrofitGruaFilter");
+  if (rf) {
+    rf.addEventListener("change", function () {
+      retrofitGruaFilter = rf.value;
       render();
     });
   }
@@ -927,6 +1038,12 @@ function bindListEvents() {
     el.addEventListener("click", function () {
       var p = pendById(el.getAttribute("data-del-pend"));
       if (p) confirmDeletePend(p);
+    });
+  });
+  c.querySelectorAll("[data-edit-retrofit]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var r = retrofitDaGrua(el.getAttribute("data-edit-retrofit"));
+      if (r) openRetrofitForm(r);
     });
   });
   c.querySelectorAll("[data-edit-mov]").forEach(function (el) {
@@ -1040,7 +1157,7 @@ function renderGruaDetail() {
     if (get(m, ["data_prevista"])) linha1.push("Prevista: " + esc(fmtDval(get(m, ["data_prevista"]))));
     var comecou = get(m, ["começou_em", "comecou_em"]);
     if (comecou) linha1.push("Começou em: " + esc(fmtDval(comecou)));
-    if (get(m, ["finalizada_em"])) linha1.push("Finalizada em: " + esc(fmtDval(get(m, ["finalizada_em"]))));
+    if (get(m, ["finalizada_em"])) linha1.push("Finalizada em: " + esc(fmtDval(get(m, ["finalizada_em"])))) ;
     if (linha1.length) h += '<div class="det">' + linha1.join(" · ") + "</div>";
     var linha2 = [];
     var os = get(m, ["número_os", "numero_os"]);
@@ -1054,6 +1171,68 @@ function renderGruaDetail() {
     h += "</div>";
     return h;
   }).join("");
+  html += "</div>";
+
+  var ret = retrofitDaGrua(gt);
+  html += '<div class="panel"><h3>Retrofit</h3>';
+  if (!ret) {
+    html += '<p style="color:var(--ink-3);font-size:14.5px">Sem dados de retrofit para esta grua.</p>';
+  } else {
+    html += '<dl class="kv">';
+    html += "<dt>Painel S1</dt><dd>" + simNaoBadge(get(ret, ["painel_s1", "painelS1"])) + "</dd>";
+    html += "<dt>Painel S2 Elevação</dt><dd>" + simNaoBadge(get(ret, ["painel_s2", "painelS2"])) + "</dd>";
+    html += "<dt>Módulo poltrona</dt><dd>" + simNaoBadge(get(ret, ["modulo_poltrona", "moduloPoltrona"])) + "</dd>";
+    html += "<dt>Nº de série S1</dt><dd>" + esc(get(ret, ["serie_s1", "serieS1"]) || "—") + "</dd>";
+    html += "<dt>Nº de série S2</dt><dd>" + esc(get(ret, ["serie_s2", "serieS2"]) || "—") + "</dd>";
+    html += "<dt>Nº de série poltrona</dt><dd>" + esc(get(ret, ["serie_poltrona", "seriePoltrona"]) || "—") + "</dd>";
+    html += "</dl>";
+  }
+  html += "</div>";
+
+  var invsGrua = compatInversoresDaGrua(gt);
+  var modsGrua = compatModulosDaGrua(gt);
+  html += '<div class="panel"><h3>Compatibilidade</h3>';
+  html += '<p style="font-weight:700;margin:2px 0 4px">Inversores</p>';
+  if (!invsGrua.length) {
+    html += '<p style="color:var(--ink-3);font-size:14.5px">Sem inversores cadastrados para esta grua.</p>';
+  } else {
+    html += invsGrua.map(function (c) {
+      var det = [];
+      if (c.sistema) det.push("Sistema: " + esc(c.sistema));
+      var modInv = get(c, ["modelo_inversor", "modeloInversor", "modelo"]);
+      if (modInv) det.push("Inversor: " + esc(modInv));
+      var mec = get(c, ["modelo_mec_elevacao", "modeloMecElevacao", "modelo_mecanismo_elevacao", "mec_elevacao"]);
+      if (mec) det.push("Mec. elevação: " + esc(mec));
+      var pot = get(c, ["potencia", "potência"]);
+      if (pot !== "") det.push("Potência: " + esc(pot));
+      var cod = get(c, ["codigo_liebherr", "codigoLiebherr"]);
+      if (cod) det.push("Cód. Liebherr: " + esc(cod));
+      if (c.status) det.push("Status: " + esc(c.status));
+      var h = '<div class="pend-row">';
+      if (det.length) h += '<div class="det" style="margin-top:0">' + det.join(" · ") + "</div>";
+      var obs = get(c, ["observacao", "observação"]);
+      if (obs) h += '<div class="det">' + esc(obs) + "</div>";
+      h += "</div>";
+      return h;
+    }).join("");
+  }
+  html += '<p style="font-weight:700;margin:12px 0 4px">Módulos</p>';
+  if (!modsGrua.length) {
+    html += '<p style="color:var(--ink-3);font-size:14.5px">Sem módulos cadastrados para esta grua.</p>';
+  } else {
+    html += modsGrua.map(function (c) {
+      var det = [];
+      var ind = get(c, ["indice", "índice"]);
+      if (ind) det.push("Índice: " + esc(ind));
+      if (c.status) det.push("Status: " + esc(c.status));
+      var h = '<div class="pend-row"><div class="p">' + esc(get(c, ["modulo", "módulo"]) || "Módulo") + "</div>";
+      if (det.length) h += '<div class="det">' + det.join(" · ") + "</div>";
+      var obs = get(c, ["observacao", "observação"]);
+      if (obs) h += '<div class="det">' + esc(obs) + "</div>";
+      h += "</div>";
+      return h;
+    }).join("");
+  }
   html += "</div>";
 
   var ov = openOverlay(html);
