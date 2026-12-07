@@ -312,7 +312,7 @@
     <button class="tab" data-tab="pendencias">Pendências <span class="n" id="nPend">0</span></button>
     <button class="tab" data-tab="resolvidas">Resolvidas <span class="n" id="nRes">0</span></button>
     <button class="tab" data-tab="movimentacao">Movimentação <span class="n" id="nMov">0</span></button>
-    <button class="tab" data-tab="retrofit">Retrofit e Compatibilidade</button>
+    <button class="tab" data-tab="retrofit">Retrofit e Inversores</button>
   </nav>
 
   <div id="tabContent"></div>
@@ -339,7 +339,7 @@ var searchTerm = "";
 var gruaFilter = ""; /* "", "Operacional", "Restrição", "Inoperante", "operacao", "mobilizacao" */
 var gruasGruaFilter = ""; /* filtro rápido da aba Gruas por grua: "" = Todas */
 var pendGruaFilter = ""; /* filtro rápido de pendências por grua: "" = Todas */
-var retrofitGruaFilter = ""; /* filtro da aba Retrofit e Compatibilidade por grua: "" = Todas */
+var retrofitGruaFilter = ""; /* filtro da aba Retrofit e Inversores por grua: "" = Todas */
 
 /* ---------------- helpers ---------------- */
 function $(sel, root) { return (root || document).querySelector(sel); }
@@ -477,7 +477,7 @@ function loadAll(showSpin) {
     DB.retrofit = res.retrofit || [];
     var ci = res.compatInversores || res.compat_inversores;
     if (ci && typeof ci === "object" && Object.prototype.toString.call(ci) !== "[object Array]") {
-      /* formato novo: compatibilidade de inversores separada por tipo */
+      /* formato novo: inversores separados por tipo */
       DB.compatInversores = {
         elevacao: ci.elevacao || ci["elevação"] || [],
         giro: ci.giro || [],
@@ -844,7 +844,7 @@ function viewMovimentacoes() {
   return html;
 }
 
-/* ---------------- Aba Retrofit e Compatibilidade ---------------- */
+/* ---------------- Aba Retrofit e Inversores ---------------- */
 function simNaoBadge(v) {
   if (v === "" || v == null) return '<span style="color:var(--ink-3)">—</span>';
   return isSim(v) ? '<span class="badge simnao-sim">Sim</span>' : '<span class="badge simnao-nao">Não</span>';
@@ -863,23 +863,9 @@ function retrofitDaGrua(gt) {
   }
   return null;
 }
-function compatInversoresDaGrua(gt) {
-  var alvo = norm(gt);
-  return DB.compatInversoresLista.filter(function (c) { return norm(get(c, ["grua", "gt"])) === alvo; });
-}
-function compatModulosDaGrua(gt) {
-  var alvo = norm(gt);
-  return DB.compatModulos.filter(function (c) {
-    if (norm(get(c, ["grua", "gt"])) === alvo) return true;
-    return norm(get(c, ["disponivel_gruas", "disponivelGruas"])).indexOf(alvo) >= 0;
-  });
-}
-
-/* ---------------- Compatibilidade de inversores por tipo (elevação, giro, carrinho) ----------------
-   Regra: mesmo tipo + mesmo Cód. Liebherr + mesmo Índice = compatível (um inversor serve na outra grua).
-   Índice em branco: agrupa só pelo código e sinaliza "índice não informado — confirmar".
-   Código "NA" ou em branco: sem informação de compatibilidade, nunca agrupa.
-   Grua com status Faltando continua no grupo, com o status mostrado junto. */
+/* ---------------- Inversores por tipo (elevação, giro, carrinho) ----------------
+   Base nova: DB.compatInversores[tipo], uma linha por grua. Código "NA" ou em
+   branco: sem informação de código; a linha é mostrada mesmo assim. */
 var INV_TIPOS = [
   { key: "elevacao", label: "Elevação" },
   { key: "giro", label: "Giro" },
@@ -887,33 +873,11 @@ var INV_TIPOS = [
 ];
 function invCod(c) { return String(get(c, ["cod", "codigo", "codigo_liebherr", "codigoLiebherr"]) || ""); }
 function invIndice(c) { return String(get(c, ["indice", "índice"]) || ""); }
-function invCodValido(cod) {
-  var n = norm(cod);
-  return n !== "" && n !== "na" && n !== "n/a" && n !== "-";
-}
 function invStatusBadge(status) {
   if (!status) return "";
   var n = norm(status);
   var cls = n === "faltando" ? "crit-critica" : (n === "ok" || n === "instalado" ? "resolvida" : "pend-status");
   return '<span class="badge ' + cls + '">' + esc(status) + "</span>";
-}
-function compatInversoresDoTipo(tipo, item) {
-  var cod = invCod(item);
-  if (!invCodValido(cod)) return { lista: [], semIndice: false, semInfo: true };
-  var codN = norm(cod);
-  var indN = norm(invIndice(item));
-  var gtItem = norm(get(item, ["grua", "gt"]));
-  var lista = (DB.compatInversores[tipo] || []).filter(function (o) {
-    if (o === item) return false;
-    if (norm(get(o, ["grua", "gt"])) === gtItem) return false;
-    if (!invCodValido(invCod(o)) || norm(invCod(o)) !== codN) return false;
-    var oi = norm(invIndice(o));
-    return indN === "" || oi === "" || oi === indN;
-  });
-  lista.sort(function (a, b) {
-    return String(get(a, ["grua", "gt"])).localeCompare(String(get(b, ["grua", "gt"])), "pt-BR", { numeric: true });
-  });
-  return { lista: lista, semIndice: indN === "", semInfo: false };
 }
 function invDetLine(c) {
   var det = [];
@@ -936,25 +900,12 @@ function invDetLine(c) {
   if (cons) h += '<div class="det">Consulta: ' + esc(cons) + "</div>";
   return h;
 }
-function invCompatHTML(tipo, item) {
-  var r = compatInversoresDoTipo(tipo, item);
-  if (r.semInfo) {
-    var codTxt = String(invCod(item) || "").trim();
-    return '<div class="det">Compatível com: ' + (codTxt ? "sem informação de compatibilidade (código “NA”)" : "sem informação de compatibilidade (sem código)") + "</div>";
-  }
-  if (!r.lista.length) return '<div class="det">Compatível com: nenhuma outra grua na base</div>';
-  var txt = r.lista.map(function (o) {
-    return esc(get(o, ["grua", "gt"])) + " (" + esc(o.status || "—") + ")";
-  }).join(" · ");
-  var h = '<div class="det">Compatível com: ' + txt;
-  if (r.semIndice) h += ' <span class="badge crit-media">índice não informado — confirmar</span>';
-  h += "</div>";
-  return h;
-}
 function invRowHTML(tipo, c) {
   var h = '<div class="pend-row"><div class="p">' + esc(get(c, ["grua", "gt"]) || "Grua") + "</div>";
   h += invDetLine(c);
-  h += invCompatHTML(tipo, c);
+  if (isAdmin()) {
+    h += '<div style="margin-top:8px"><button class="btn ghost small" data-edit-inversor="' + esc(tipo) + ":" + esc(get(c, ["grua", "gt"])) + '">Editar</button></div>';
+  }
   h += "</div>";
   return h;
 }
@@ -973,9 +924,6 @@ function invTipoSectionHTML(tipo, label, gf, t) {
     return true;
   });
   var html = '<div class="panel"><h3>Inversores de ' + esc(label) + "</h3>";
-  if (tipo === "elevacao") {
-    html += '<p class="section-note">Um inversor serve em outra grua quando o código Liebherr e o índice são os mesmos.</p>';
-  }
   if (!todos.length) {
     html += '<p style="color:var(--ink-3);font-size:14.5px">Sem dados de inversores de ' + esc(label.toLowerCase()) + " na base.</p>";
   } else if (!rows.length) {
@@ -1011,11 +959,6 @@ function viewRetrofit() {
   var gf = norm(retrofitGruaFilter);
   var t = norm(searchTerm);
   function gruaOk(row) { return !gf || norm(get(row, ["grua", "gt"])) === gf; }
-  function modGruaOk(row) {
-    if (!gf) return true;
-    if (norm(get(row, ["grua", "gt"])) === gf) return true;
-    return norm(get(row, ["disponivel_gruas", "disponivelGruas"])).indexOf(gf) >= 0;
-  }
   function buscaOk(texto) { return !t || norm(texto).indexOf(t) >= 0; }
   var html = toolbarRetrofitHTML();
   /* Retrofit por grua */
@@ -1050,64 +993,7 @@ function viewRetrofit() {
     }).join("");
   }
   html += "</div>";
-  /* Compatibilidade de inversores */
-  html += '<div class="panel"><h3>Compatibilidade de inversores</h3>';
-  var invs = DB.compatInversoresLista.filter(function (c) {
-    return gruaOk(c) && buscaOk(get(c, ["grua", "gt"]) + " " + (c.sistema || "") + " " + get(c, ["modelo_inversor", "modeloInversor", "modelo"]) + " " + get(c, ["codigo_liebherr", "codigoLiebherr"]) + " " + (c.status || ""));
-  });
-  if (!DB.compatInversoresLista.length) {
-    html += '<p style="color:var(--ink-3);font-size:14.5px">Sem dados de compatibilidade de inversores na base.</p>';
-  } else if (!invs.length) {
-    html += '<p style="color:var(--ink-3);font-size:14.5px">Nada encontrado para essa grua/busca.</p>';
-  } else {
-    html += invs.map(function (c) {
-      var det = [];
-      if (c.sistema) det.push("Sistema: " + esc(c.sistema));
-      var mod = get(c, ["modelo_inversor", "modeloInversor", "modelo"]);
-      if (mod) det.push("Inversor: " + esc(mod));
-      var cod = get(c, ["codigo_liebherr", "codigoLiebherr"]);
-      if (cod) det.push("Cód. Liebherr: " + esc(cod));
-      if (c.status) det.push("Status: " + esc(c.status));
-      var h = '<div class="pend-row"><div class="p">' + esc(get(c, ["grua", "gt"]) || "Grua") + "</div>";
-      if (det.length) h += '<div class="det">' + det.join(" · ") + "</div>";
-      var obs = get(c, ["observacao", "observação"]);
-      if (obs) h += '<div class="det">' + esc(obs) + "</div>";
-      h += "</div>";
-      return h;
-    }).join("");
-  }
-  html += "</div>";
-  /* Compatibilidade de módulos AC31 */
-  html += '<div class="panel"><h3>Compatibilidade de módulos AC31</h3>';
-  var mods = DB.compatModulos.filter(function (c) {
-    return modGruaOk(c) && buscaOk(get(c, ["modulo", "módulo"]) + " " + get(c, ["grua", "gt"]) + " " + get(c, ["indice", "índice"]) + " " + (c.status || ""));
-  });
-  if (!DB.compatModulos.length) {
-    html += '<p style="color:var(--ink-3);font-size:14.5px">Sem dados de compatibilidade de módulos na base.</p>';
-  } else if (!mods.length) {
-    html += '<p style="color:var(--ink-3);font-size:14.5px">Nada encontrado para essa grua/busca.</p>';
-  } else {
-    html += mods.map(function (c) {
-      var det = [];
-      var gr = get(c, ["grua", "gt"]);
-      if (gr) det.push("Grua: " + esc(gr));
-      var disp = get(c, ["disponivel_gruas", "disponivelGruas"]);
-      if (disp !== "") det.push("Em gruas: " + esc(disp));
-      var est = get(c, ["estoque"]);
-      if (est !== "") det.push("Estoque: " + esc(est));
-      var ind = get(c, ["indice", "índice"]);
-      if (ind) det.push("Índice: " + esc(ind));
-      if (c.status) det.push("Status: " + esc(c.status));
-      var h = '<div class="pend-row"><div class="p">' + esc(get(c, ["modulo", "módulo"]) || "Módulo") + "</div>";
-      if (det.length) h += '<div class="det">' + det.join(" · ") + "</div>";
-      var obs = get(c, ["observacao", "observação"]);
-      if (obs) h += '<div class="det">' + esc(obs) + "</div>";
-      h += "</div>";
-      return h;
-    }).join("");
-  }
-  html += "</div>";
-  /* Inversores por tipo (elevação, giro e carrinho) — somente leitura */
+  /* Inversores por tipo (elevação, giro e carrinho) — edição pelo admin */
   html += invTipoSectionHTML("elevacao", "Elevação", gf, t);
   html += invTipoSectionHTML("giro", "Giro", gf, t);
   html += invTipoSectionHTML("carrinho", "Carrinho", gf, t);
@@ -1145,6 +1031,52 @@ function openRetrofitForm(r) {
       closeModal();
       toast("Retrofit da " + gt + " atualizado.");
       return loadAll(false);
+    }).catch(function (e) {
+      toast(e.message, true);
+      btn.disabled = false; btn.textContent = "Salvar";
+    });
+  });
+}
+
+/* ---------------- Formulário de inversor (admin) ---------------- */
+function openInversorForm(tipo, item) {
+  if (!isAdmin()) { toast("Somente o admin pode editar os inversores.", true); return; }
+  var gt = get(item, ["grua", "gt"]);
+  var label = tipo;
+  INV_TIPOS.forEach(function (tp) { if (tp.key === tipo) label = tp.label; });
+  var statusAtual = get(item, ["status"]) || "OK";
+  var md = openModal("<h2>Inversor de " + esc(label) + " — " + esc(gt) + "</h2>" +
+    '<div class="field"><label for="ivModelo">Modelo</label><input id="ivModelo" type="text" value="' + esc(get(item, ["modelo"])) + '"></div>' +
+    '<div class="field"><label for="ivPotencia">Potência</label><input id="ivPotencia" type="text" value="' + esc(get(item, ["potencia", "potência", "pot_mec_elevacao"])) + '"></div>' +
+    '<div class="field"><label for="ivModeloMec">Modelo mec.</label><input id="ivModeloMec" type="text" value="' + esc(get(item, ["modelo_mec", "modeloMec", "modelo_mec_elevacao"])) + '"></div>' +
+    '<div class="field"><label for="ivCod">Cód. Liebherr</label><input id="ivCod" type="text" value="' + esc(invCod(item)) + '"></div>' +
+    '<div class="field"><label for="ivIndice">Índice</label><input id="ivIndice" type="text" value="' + esc(invIndice(item)) + '"></div>' +
+    '<div class="field"><label for="ivModeloInversor">Modelo inversor</label><input id="ivModeloInversor" type="text" value="' + esc(get(item, ["modelo_inversor", "modeloInversor"])) + '"></div>' +
+    '<div class="field"><label for="ivConsulta">Consulta</label><input id="ivConsulta" type="text" value="' + esc(get(item, ["consulta"])) + '"></div>' +
+    '<div class="field"><label>Status</label>' + chipsHTML("ivStatus", ["OK", "Faltando", "Em manutenção"], statusAtual) + "</div>" +
+    '<div class="foot"><button class="btn ghost" id="ivCancel">Cancelar</button><button class="btn primary" id="ivSave">Salvar</button></div>');
+  wireChips(md, "ivStatus");
+  $("#ivCancel", md).addEventListener("click", closeModal);
+  $("#ivSave", md).addEventListener("click", function () {
+    var fields = {
+      modelo: $("#ivModelo", md).value.trim(),
+      potencia: $("#ivPotencia", md).value.trim(),
+      modelo_mec: $("#ivModeloMec", md).value.trim(),
+      cod: $("#ivCod", md).value.trim(),
+      indice: $("#ivIndice", md).value.trim(),
+      modelo_inversor: $("#ivModeloInversor", md).value.trim(),
+      consulta: $("#ivConsulta", md).value.trim(),
+      status: chipValue(md, "ivStatus")
+    };
+    var btn = $("#ivSave", md);
+    btn.disabled = true; btn.textContent = "Salvando…";
+    api("updateInversor", { tipo: tipo, grua: gt, fields: fields }).then(function (res) {
+      if (!res.ok) throw new Error(res.error || "Erro ao salvar.");
+      closeModal();
+      toast("Inversor de " + label + " da " + gt + " atualizado.");
+      return loadAll(false);
+    }).then(function () {
+      if (openGruaGt) renderGruaDetail();
     }).catch(function (e) {
       toast(e.message, true);
       btn.disabled = false; btn.textContent = "Salvar";
@@ -1215,6 +1147,14 @@ function bindListEvents() {
     el.addEventListener("click", function () {
       var r = retrofitDaGrua(el.getAttribute("data-edit-retrofit"));
       if (r) openRetrofitForm(r);
+    });
+  });
+  c.querySelectorAll("[data-edit-inversor]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var v = el.getAttribute("data-edit-inversor") || "";
+      var partes = v.split(":");
+      var item = inversorDaGrua(partes[0], partes[1]);
+      if (item) openInversorForm(partes[0], item);
     });
   });
   c.querySelectorAll("[data-edit-mov]").forEach(function (el) {
@@ -1328,7 +1268,7 @@ function renderGruaDetail() {
     if (get(m, ["data_prevista"])) linha1.push("Prevista: " + esc(fmtDval(get(m, ["data_prevista"]))));
     var comecou = get(m, ["começou_em", "comecou_em"]);
     if (comecou) linha1.push("Começou em: " + esc(fmtDval(comecou)));
-    if (get(m, ["finalizada_em"])) linha1.push("Finalizada em: " + esc(fmtDval(get(m, ["finalizada_em"]))));
+    if (get(m, ["finalizada_em"])) linha1.push("Finalizada em: " + esc(fmtDval(get(m, ["finalizada_em"])))) ;
     if (linha1.length) h += '<div class="det">' + linha1.join(" · ") + "</div>";
     var linha2 = [];
     var os = get(m, ["número_os", "numero_os"]);
@@ -1360,52 +1300,6 @@ function renderGruaDetail() {
   }
   html += "</div>";
 
-  var invsGrua = compatInversoresDaGrua(gt);
-  var modsGrua = compatModulosDaGrua(gt);
-  html += '<div class="panel"><h3>Compatibilidade</h3>';
-  html += '<p style="font-weight:700;margin:2px 0 4px">Inversores</p>';
-  if (!invsGrua.length) {
-    html += '<p style="color:var(--ink-3);font-size:14.5px">Sem inversores cadastrados para esta grua.</p>';
-  } else {
-    html += invsGrua.map(function (c) {
-      var det = [];
-      if (c.sistema) det.push("Sistema: " + esc(c.sistema));
-      var modInv = get(c, ["modelo_inversor", "modeloInversor", "modelo"]);
-      if (modInv) det.push("Inversor: " + esc(modInv));
-      var mec = get(c, ["modelo_mec_elevacao", "modeloMecElevacao", "modelo_mecanismo_elevacao", "mec_elevacao"]);
-      if (mec) det.push("Mec. elevação: " + esc(mec));
-      var pot = get(c, ["potencia", "potência"]);
-      if (pot !== "") det.push("Potência: " + esc(pot));
-      var cod = get(c, ["codigo_liebherr", "codigoLiebherr"]);
-      if (cod) det.push("Cód. Liebherr: " + esc(cod));
-      if (c.status) det.push("Status: " + esc(c.status));
-      var h = '<div class="pend-row">';
-      if (det.length) h += '<div class="det" style="margin-top:0">' + det.join(" · ") + "</div>";
-      var obs = get(c, ["observacao", "observação"]);
-      if (obs) h += '<div class="det">' + esc(obs) + "</div>";
-      h += "</div>";
-      return h;
-    }).join("");
-  }
-  html += '<p style="font-weight:700;margin:12px 0 4px">Módulos</p>';
-  if (!modsGrua.length) {
-    html += '<p style="color:var(--ink-3);font-size:14.5px">Sem módulos cadastrados para esta grua.</p>';
-  } else {
-    html += modsGrua.map(function (c) {
-      var det = [];
-      var ind = get(c, ["indice", "índice"]);
-      if (ind) det.push("Índice: " + esc(ind));
-      if (c.status) det.push("Status: " + esc(c.status));
-      var h = '<div class="pend-row"><div class="p">' + esc(get(c, ["modulo", "módulo"]) || "Módulo") + "</div>";
-      if (det.length) h += '<div class="det">' + det.join(" · ") + "</div>";
-      var obs = get(c, ["observacao", "observação"]);
-      if (obs) h += '<div class="det">' + esc(obs) + "</div>";
-      h += "</div>";
-      return h;
-    }).join("");
-  }
-  html += "</div>";
-
   html += '<div class="panel"><h3>Inversores</h3>';
   INV_TIPOS.forEach(function (tp, idx) {
     var item = inversorDaGrua(tp.key, gt);
@@ -1413,7 +1307,11 @@ function renderGruaDetail() {
     if (!item) {
       html += '<p style="color:var(--ink-3);font-size:14.5px">Sem inversor de ' + esc(tp.label.toLowerCase()) + " cadastrado para esta grua.</p>";
     } else {
-      html += '<div style="padding:2px 0 4px">' + invDetLine(item) + invCompatHTML(tp.key, item) + "</div>";
+      html += '<div style="padding:2px 0 4px">' + invDetLine(item);
+      if (isAdmin()) {
+        html += '<div style="margin-top:8px"><button class="btn ghost small" data-edit-inversor="' + esc(tp.key) + ":" + esc(gt) + '">Editar</button></div>';
+      }
+      html += "</div>";
     }
   });
   html += "</div>";
@@ -1432,6 +1330,14 @@ function renderGruaDetail() {
       toast(e.message, true);
     }).then(function () {
       pdfBtn.disabled = false; pdfBtn.textContent = "Gerar relatório";
+    });
+  });
+  ov.querySelectorAll("[data-edit-inversor]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var v = el.getAttribute("data-edit-inversor") || "";
+      var partes = v.split(":");
+      var item = inversorDaGrua(partes[0], partes[1]);
+      if (item) openInversorForm(partes[0], item);
     });
   });
   bindPendActions(ov);
