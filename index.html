@@ -435,9 +435,11 @@ function tipoBadge(t) {
   return '<span class="badge ' + cls + '">' + esc(t) + "</span>";
 }
 function statusDaGrua(g) {
-  var declarado = String(get(g, ["status", "status_automatico"]) || "");
+  /* Sempre recalculado das pendências abertas: sem pendência = Operacional.
+     NÃO usar o status declarado da aba Gruas (espelho): ele pode estar
+     desatualizado por um ciclo de sincronização e, com 0 pendências, o app
+     ficava travado em Inoperante mesmo depois da baixa (GT-35, 10/12/2026). */
   var pends = pendenciasDaGrua(gtOf(g));
-  if (!pends.length && declarado) return declarado;
   if (pends.some(function (p) { return isSim(pendImpede(p)); })) return "Inoperante";
   if (pends.length) return "Restrição";
   return "Operacional";
