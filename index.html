@@ -405,6 +405,7 @@ function obraOf(g) { return String(get(g, ["obra_local", "obraLocal", "obra"]) |
 function modeloOf(g) { return String(get(g, ["modelo"]) || ""); }
 function respOf(g) { return String(get(g, ["responsavel", "responsável"]) || ""); }
 function obsOf(g) { return String(get(g, ["observacao", "observação", "obs"]) || ""); }
+function situacaoOf(g) { return String(get(g, ["situacao", "situação"]) || ""); }
 function pendGrua(p) { return String(get(p, ["grua", "gt"]) || ""); }
 function pendImpede(p) { return String(get(p, ["impede_operacao", "impedeOperacao", "impede_operação"]) || ""); }
 function movOrigem(m) { return String(get(m, ["grua_origem", "retirado_de", "retirada_de", "retiradaDe", "origem"]) || ""); }
@@ -444,13 +445,27 @@ function statusDaGrua(g) {
   if (pends.length) return "Restrição";
   return "Operacional";
 }
-/* Situação: derivada da observação, igual ao painel.
-   "Em Operação" exato → Em Operação; começa com "Mob" → Em Mobilização (resto = destino); senão Disponível no pátio. */
+/* Situação: campo próprio salvo na grua (pedido do Taynan, 2026-12-10).
+   O painel e a ponte gravam situacao ("Disponível no pátio", "Em Operação"
+   ou "Em Mobilização") na aba Gruas; o destino da mobilização continua na
+   observação como "Mob <destino>". Sem situacao salva (registro antigo),
+   cai na derivação antiga pela observação. */
 function situacaoDaGrua(g) {
+  var s = String(situacaoOf(g) || "").trim();
+  var n = norm(s);
+  if (n === "em mobilizacao") return { tipo: "mobilizacao", label: "Em Mobilização", destino: destinoDaObs(g) };
+  if (n === "em operacao") return { tipo: "operacao", label: "Em Operação", destino: "" };
+  if (n === "disponivel no patio") return { tipo: "patio", label: "Disponível no pátio", destino: "" };
+  if (s) return { tipo: "patio", label: s, destino: "" };
   var obs = String(obsOf(g) || "").trim();
   if (norm(obs) === "em operacao") return { tipo: "operacao", label: "Em Operação", destino: "" };
   if (/^mob/i.test(obs)) return { tipo: "mobilizacao", label: "Em Mobilização", destino: obs.replace(/^mob(ilizacao|ilização)?/i, "").trim() };
   return { tipo: "patio", label: "Disponível no pátio", destino: "" };
+}
+function destinoDaObs(g) {
+  var obs = String(obsOf(g) || "").trim();
+  if (!/^mob/i.test(obs)) return "";
+  return obs.replace(/^mob(ilizacao|ilização)?/i, "").trim();
 }
 
 /* ---------------- API ---------------- */
@@ -1401,21 +1416,36 @@ function resolverPendencia(id) {
 /* ---------------- Formulário da grua (admin) ---------------- */
 function openGruaForm(g) {
   var gt = gtOf(g);
+  var sitAtual = situacaoDaGrua(g);
   var md = openModal("<h2>Editar " + esc(gt) + "</h2>" +
     '<div class="field"><label for="gfModelo">Modelo</label><input id="gfModelo" type="text" value="' + esc(modeloOf(g)) + '"></div>' +
     '<div class="field"><label for="gfObra">Obra/Local</label><input id="gfObra" type="text" value="' + esc(obraOf(g)) + '"></div>' +
     '<div class="field"><label for="gfResp">Responsável</label><input id="gfResp" type="text" value="' + esc(respOf(g)) + '"></div>' +
+    '<div class="field"><label for="gfSit">Situação</label><select id="gfSit">' +
+      '<option value="Disponível no pátio"' + (sitAtual.tipo === "patio" ? " selected" : "") + '>Disponível no pátio</option>' +
+      '<option value="Em Operação"' + (sitAtual.tipo === "operacao" ? " selected" : "") + '>Em Operação</option>' +
+      '<option value="Em Mobilização"' + (sitAtual.tipo === "mobilizacao" ? " selected" : "") + '>Em Mobilização</option>' +
+    '</select></div>' +
+    '<div class="field" id="gfDestWrap" style="display:' + (sitAtual.tipo === "mobilizacao" ? "block" : "none") + '"><label for="gfDest">Destino da mobilização</label><input id="gfDest" type="text" value="' + esc(sitAtual.destino) + '"></div>' +
     '<div class="field"><label for="gfObs">Observação</label><textarea id="gfObs">' + esc(obsOf(g)) + "</textarea>" +
-    '<p style="font-size:13.5px;color:var(--ink-3);margin-top:5px">A situação sai daqui: “Em Operação” vira Em Operação; começando com “Mob” (ex.: Mob Constran) vira Em Mobilização com destino; qualquer outra coisa fica Disponível no pátio.</p></div>' +
+    '<p style="font-size:13.5px;color:var(--ink-3);margin-top:5px">A situação é escolhida aqui e fica salva. Em mobilização, informe o destino — ele vai para a observação como “Mob destino”.</p></div>' +
     '<div class="foot"><button class="btn ghost" id="gfCancel">Cancelar</button><button class="btn primary" id="gfSave">Salvar</button></div>');
   $("#gfCancel", md).addEventListener("click", closeModal);
+  $("#gfSit", md).addEventListener("change", function () {
+    $("#gfDestWrap", md).style.display = this.value === "Em Mobilização" ? "block" : "none";
+  });
   $("#gfSave", md).addEventListener("click", function () {
     var btn = $("#gfSave", md);
+    var sitVal = $("#gfSit", md).value;
+    var destVal = $("#gfDest", md).value.trim();
+    var obsVal = $("#gfObs", md).value.trim();
+    if (sitVal === "Em Mobilização" && destVal) obsVal = "Mob " + destVal;
     var fields = {
       modelo: $("#gfModelo", md).value.trim(),
       obra_local: $("#gfObra", md).value.trim(),
       responsavel: $("#gfResp", md).value.trim(),
-      observacao: $("#gfObs", md).value.trim()
+      observacao: obsVal,
+      situacao: sitVal
     };
     btn.disabled = true; btn.textContent = "Salvando…";
     api("updateGrua", { id: g.id, gt: gt, fields: fields }).then(function (res) {
